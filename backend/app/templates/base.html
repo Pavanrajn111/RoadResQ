@@ -1,26 +1,35 @@
+{% from "components/_macros.html" import confirm_modal, toast %}
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light" data-bs-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0B1F3A" />
     <title>{{ page_title | default("RoadResQ") }}</title>
     <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}" />
-    <link
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-      rel="stylesheet"
-      integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
-      crossorigin="anonymous"
-    />
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/font/bootstrap-icons.min.css') }}" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}" />
+    <script>
+      (function () {
+        var t = localStorage.getItem("rr-theme") ||
+          (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", t);
+        document.documentElement.setAttribute("data-bs-theme", t);
+      })();
+    </script>
   </head>
   <body>
     <a class="visually-hidden-focusable p-2 bg-warning text-dark fw-bold" href="#main-content">
       Skip to main content
     </a>
+
     <nav class="navbar navbar-expand-lg navbar-dark rr-navbar" aria-label="Primary navigation">
       <div class="container">
-        <a class="navbar-brand fw-bold" href="{{ url_for('web.index') }}">RoadResQ</a>
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ url_for('web.index') }}">
+          <i class="bi bi-shield-check text-warning" aria-hidden="true"></i>
+          <span>RoadResQ</span>
+        </a>
         <button
           class="navbar-toggler"
           type="button"
@@ -32,60 +41,140 @@
         >
           <span class="navbar-toggler-icon"></span>
         </button>
+
         <div class="collapse navbar-collapse" id="rrNav">
-          <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+          <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-1">
+            {% set ep = request.endpoint or '' %}
             {% if current_user %}
               {% if current_user.role == 'CUSTOMER' %}
-                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.customer_dashboard') }}">Dashboard</a></li>
-                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.customer_request_new') }}">Request Help</a></li>
-                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.customer_vehicles') }}">Vehicles</a></li>
-                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.customer_requests') }}">My Requests</a></li>
+                <li class="nav-item">
+                  <a class="nav-link {% if ep == 'web.customer_dashboard' %}active{% endif %}" href="{{ url_for('web.customer_dashboard') }}">
+                    <i class="bi bi-speedometer2 me-1" aria-hidden="true"></i>Dashboard
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link {% if ep == 'web.customer_request_new' %}active{% endif %}" href="{{ url_for('web.customer_request_new') }}">
+                    <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Request Help
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link {% if ep == 'web.customer_vehicles' %}active{% endif %}" href="{{ url_for('web.customer_vehicles') }}">
+                    <i class="bi bi-car-front me-1" aria-hidden="true"></i>Vehicles
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link {% if ep in ['web.customer_requests', 'web.customer_request_detail'] %}active{% endif %}" href="{{ url_for('web.customer_requests') }}">
+                    <i class="bi bi-list-check me-1" aria-hidden="true"></i>My Requests
+                  </a>
+                </li>
               {% elif current_user.role == 'PROVIDER' %}
-                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.provider_dashboard') }}">Dashboard</a></li>
-                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.provider_requests') }}">Requests</a></li>
-                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.provider_services') }}">Services &amp; Areas</a></li>
+                <li class="nav-item">
+                  <a class="nav-link {% if ep == 'web.provider_dashboard' %}active{% endif %}" href="{{ url_for('web.provider_dashboard') }}">
+                    <i class="bi bi-speedometer2 me-1" aria-hidden="true"></i>Dashboard
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link {% if ep == 'web.provider_requests' %}active{% endif %}" href="{{ url_for('web.provider_requests') }}">
+                    <i class="bi bi-inbox me-1" aria-hidden="true"></i>Requests
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link {% if ep == 'web.provider_services' %}active{% endif %}" href="{{ url_for('web.provider_services') }}">
+                    <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Services &amp; Areas
+                  </a>
+                </li>
               {% elif current_user.role == 'ADMIN' %}
-                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.admin_dashboard') }}">Overview</a></li>
-                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.admin_verification') }}">Verification</a></li>
-                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.admin_categories') }}">Categories</a></li>
-                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.admin_requests') }}">Requests</a></li>
-                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.admin_audit') }}">Audit</a></li>
+                <li class="nav-item">
+                  <a class="nav-link {% if ep == 'web.admin_dashboard' %}active{% endif %}" href="{{ url_for('web.admin_dashboard') }}">Overview</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link {% if ep == 'web.admin_verification' %}active{% endif %}" href="{{ url_for('web.admin_verification') }}">Verification</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link {% if ep == 'web.admin_categories' %}active{% endif %}" href="{{ url_for('web.admin_categories') }}">Categories</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link {% if ep == 'web.admin_requests' %}active{% endif %}" href="{{ url_for('web.admin_requests') }}">Requests</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link {% if ep == 'web.admin_audit' %}active{% endif %}" href="{{ url_for('web.admin_audit') }}">Audit</a>
+                </li>
               {% endif %}
             {% endif %}
-            <li class="nav-item"><a class="nav-link" href="{{ url_for('web.help_page') }}">Help</a></li>
+            <li class="nav-item">
+              <a class="nav-link {% if ep == 'web.help_page' %}active{% endif %}" href="{{ url_for('web.help_page') }}">
+                <i class="bi bi-question-circle me-1" aria-hidden="true"></i>Help
+              </a>
+            </li>
           </ul>
-          <ul class="navbar-nav ms-auto mb-2 mb-lg-0 align-items-lg-center gap-2">
+
+          <div class="d-flex align-items-center gap-2">
+            <button
+              type="button"
+              id="rrThemeToggle"
+              class="btn btn-outline-light btn-sm"
+              aria-label="Toggle dark mode"
+            >
+              <i class="bi bi-moon-stars-fill" aria-hidden="true"></i>
+              <span class="rr-theme-label">Dark</span>
+            </button>
+
             {% if current_user %}
-              <li class="nav-item">
-                <span class="navbar-text text-light small">
-                  {{ current_user.name }} ({{ current_user.role }})
-                </span>
-              </li>
-              <li class="nav-item">
-                <form method="post" action="{{ url_for('web.logout') }}" class="d-inline">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-                  <button type="submit" class="btn btn-outline-light btn-sm">Sign Out</button>
-                </form>
-              </li>
+              <div class="dropdown">
+                <button
+                  class="btn btn-outline-light btn-sm dropdown-toggle"
+                  type="button"
+                  id="rrProfileMenu"
+                  data-bs-toggle="dropdown"
+                  aria-expanded="false"
+                >
+                  <i class="bi bi-person-circle" aria-hidden="true"></i>
+                  <span>{{ current_user.name }}</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="rrProfileMenu">
+                  <li><span class="dropdown-item-text small text-muted">Role: {{ current_user.role }}</span></li>
+                  <li><hr class="dropdown-divider" /></li>
+                  <li>
+                    <form method="post" action="{{ url_for('web.logout') }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                      <button type="submit" class="dropdown-item text-danger">
+                        <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>Sign Out
+                      </button>
+                    </form>
+                  </li>
+                </ul>
+              </div>
             {% else %}
-              <li class="nav-item"><a class="nav-link" href="{{ url_for('web.login') }}">Sign In</a></li>
-              <li class="nav-item">
-                <a class="btn rr-btn-primary btn-sm" href="{{ url_for('web.register') }}">Register</a>
-              </li>
+              <a class="btn btn-outline-light btn-sm" href="{{ url_for('web.login') }}">Sign In</a>
+              <a class="btn rr-btn-primary btn-sm" href="{{ url_for('web.register') }}">Register</a>
             {% endif %}
-          </ul>
+          </div>
         </div>
       </div>
     </nav>
 
-    <div class="container mt-3">
-      <div class="alert rr-safety-banner mb-3" role="note" aria-label="Safety notice">
-        <strong>Safety Notice:</strong> RoadResQ is <strong>not</strong> an emergency service.
-        In immediate danger or a medical, police, or fire emergency, contact local emergency services.
-        Initial version has no live GPS tracking, no guaranteed ETA, and no online payments.
-        Prices shown are estimates until a quotation is confirmed.
+    {# Compact Safety Strip + Details Modal (replaces repeated large banner) #}
+    <div class="rr-safety-strip py-1" role="note" aria-label="Safety notice">
+      <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>
+          <i class="bi bi-info-circle-fill me-1" aria-hidden="true"></i>
+          <strong>Not an emergency service.</strong> No live GPS, guaranteed ETA, or online payments in v1. Prices are estimates.
+        </span>
+        <button
+          type="button"
+          class="btn btn-link btn-sm p-0 text-decoration-underline"
+          style="min-height: 32px; color: inherit;"
+          data-bs-toggle="modal"
+          data-bs-target="#rrSafetyModal"
+        >
+          Safety &amp; Scope Details
+        </button>
       </div>
+    </div>
 
+    {% block full_safety_notice %}{% endblock %}
+
+    <div class="container mt-3">
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
           {% for category, message in messages %}
@@ -98,11 +187,11 @@
       {% endwith %}
     </div>
 
-    <main id="main-content" class="container flex-grow-1 pb-4" tabindex="-1">
+    <main id="main-content" class="container flex-grow-1 py-4" tabindex="-1">
       {% block content %}
-      <div class="card shadow-sm border-0">
+      <div class="card">
         <div class="card-body p-4">
-          <h1 class="h3 mb-2">Smart Vehicle Breakdown &amp; Roadside Assistance</h1>
+          <h1 class="h3 fw-bold mb-2">Smart Vehicle Breakdown &amp; Roadside Assistance</h1>
           <p class="text-muted mb-3">
             Coordinate breakdown help with admin-verified local service providers for two-wheelers and four-wheelers.
           </p>
@@ -115,17 +204,46 @@
       {% endblock %}
     </main>
 
-    <footer class="py-3 border-top bg-white mt-auto">
-      <div class="container text-center text-muted small">
-        RoadResQ — Smart Vehicle Breakdown &amp; Roadside Assistance Management Platform
+    <footer class="rr-footer py-3 mt-auto">
+      <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+        <span>RoadResQ — Smart Vehicle Breakdown &amp; Roadside Assistance Coordination</span>
+        <span>
+          <a href="{{ url_for('web.help_page') }}" class="text-decoration-none">Help &amp; FAQ</a>
+        </span>
       </div>
     </footer>
 
-    <script
-      src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
-      integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
-      crossorigin="anonymous"
-    ></script>
+    {# Shared Safety Details Modal #}
+    <div class="modal fade" id="rrSafetyModal" tabindex="-1" aria-labelledby="rrSafetyModalTitle" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 class="modal-title h5" id="rrSafetyModalTitle">RoadResQ Safety &amp; Scope Notice</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <p class="mb-2">
+              <strong>RoadResQ is NOT an emergency service.</strong> In immediate danger or a medical, police, or fire emergency, contact local emergency services immediately.
+            </p>
+            <ul class="mb-0">
+              <li>No live GPS tracking or provider movement tracking.</li>
+              <li>No guaranteed arrival time (ETA) or guaranteed rescue.</li>
+              <li>No online payments, wallets, or in-app refunds in v1.</li>
+              <li>All indicative prices are <strong>estimates</strong> until a quotation is accepted.</li>
+            </ul>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn rr-btn-primary" data-bs-dismiss="modal">Understood</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {{ confirm_modal() }}
+    {{ toast() }}
+
+    <script src="{{ url_for('static', filename='vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
     {% block scripts %}{% endblock %}
   </body>
 </html>

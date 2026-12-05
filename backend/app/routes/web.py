@@ -95,7 +95,13 @@ def index():
         .order_by(ServiceCategory.id.asc())
         .all()
     )
-    return render_template("base.html", page_title="RoadResQ — Roadside Assistance", categories=categories)
+    return render_template("public/landing.html", page_title="RoadResQ — Roadside Assistance", categories=categories)
+
+
+@web_bp.get("/providers/info")
+def provider_info():
+    """Public information page for prospective service providers."""
+    return render_template("public/provider_info.html", page_title="Join as Provider — RoadResQ")
 
 
 @web_bp.get("/health")
@@ -106,6 +112,34 @@ def health():
 @web_bp.get("/help")
 def help_page():
     return render_template("help.html", page_title="Help & About — RoadResQ")
+
+
+@web_bp.get("/dev/styleguide")
+def dev_styleguide():
+    """Development-only design system showcase (404 outside development)."""
+    if not (current_app.debug or current_app.config.get("ENV_NAME") == "development"):
+        raise AppError("NOT_FOUND", "Page not found.", 404)
+    from datetime import datetime, timezone
+
+    sample_history = [
+        {"new_status": "ACCEPTED", "note": "Provider accepted offer", "created_at": datetime.now(timezone.utc)},
+        {"new_status": "ON_THE_WAY", "note": "Heading to Indiranagar", "created_at": datetime.now(timezone.utc)},
+    ]
+    sample_provider = {
+        "provider_id": 1,
+        "business_name": "Indiranagar Auto Aid",
+        "why_matches": "Admin-verified, Available, covers PIN 560038.",
+        "indicative_min_price": 25000,
+        "indicative_max_price": 50000,
+        "rating_avg": 4.7,
+        "rating_count": 12,
+    }
+    return render_template(
+        "dev/styleguide.html",
+        page_title="Styleguide — RoadResQ",
+        sample_history=sample_history,
+        sample_provider=sample_provider,
+    )
 
 
 @web_bp.route("/register", methods=["GET", "POST"])

@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% from "components/_macros.html" import status_chip %}
+
+{% block full_safety_notice %}
+<div class="container mt-3">
+  <div class="alert rr-safety-banner mb-0" role="note" aria-label="Full safety notice">
+    <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+    <strong>Safety Notice:</strong> RoadResQ is <strong>not</strong> an emergency service.
+    In immediate danger or a medical, police, or fire emergency, contact your local emergency services.
+    The initial version has no live GPS tracking, no guaranteed arrival time, and no online payments.
+    All prices shown before a confirmed quotation are estimates.
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+{# Hero Section #}
+<section class="card border-0 overflow-hidden mb-4" style="background: linear-gradient(135deg, var(--rr-navy) 0%, #163763 100%); color: #FFFFFF;">
+  <div class="card-body p-4 p-lg-5">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-8">
+        <span class="badge bg-warning text-dark mb-3 fw-semibold">Calm in a Crisis • Two-Wheelers &amp; Four-Wheelers</span>
+        <h1 class="display-6 fw-bold mb-3">Structured Roadside Assistance with Verified Local Providers</h1>
+        <p class="lead text-light opacity-90 mb-4">
+          Report a vehicle breakdown by PIN code, compare admin-verified nearby garages with clear estimates, and follow every step of your service in one place.
+        </p>
+        <div class="d-flex flex-wrap gap-3">
+          <a href="{{ url_for('web.register') }}" class="btn rr-btn-primary btn-lg d-inline-flex align-items-center gap-2">
+            <i class="bi bi-tools" aria-hidden="true"></i>
+            <span>Request Assistance</span>
+          </a>
+          <a href="{{ url_for('web.provider_info') }}" class="btn btn-outline-light btn-lg d-inline-flex align-items-center gap-2">
+            <i class="bi bi-shop" aria-hidden="true"></i>
+            <span>Join as Provider</span>
+          </a>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18);">
+          <h2 class="h6 fw-bold text-warning mb-3"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Why RoadResQ?</h2>
+          <ul class="list-unstyled small mb-0 d-grid gap-2">
+            <li><i class="bi bi-shield-check text-warning me-2" aria-hidden="true"></i>Admin-verified local workshops</li>
+            <li><i class="bi bi-receipt text-warning me-2" aria-hidden="true"></i>Clear indicative estimates &amp; quotations</li>
+            <li><i class="bi bi-clock-history text-warning me-2" aria-hidden="true"></i>Full timestamped status history</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# How It Works #}
+<section class="mb-4" aria-labelledby="howItWorksHeading">
+  <h2 id="howItWorksHeading" class="h4 fw-bold mb-3">How RoadResQ Works</h2>
+  <div class="row g-3">
+    <div class="col-md-4">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="h4 text-warning mb-2"><i class="bi bi-1-circle-fill" aria-hidden="true"></i></div>
+          <h3 class="h6 fw-bold">Report Your Breakdown</h3>
+          <p class="small text-muted mb-0">Select your saved vehicle, service type, 6-digit PIN code, landmark, and optional photo.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="h4 text-warning mb-2"><i class="bi bi-2-circle-fill" aria-hidden="true"></i></div>
+          <h3 class="h6 fw-bold">Compare &amp; Select a Provider</h3>
+          <p class="small text-muted mb-0">View verified, available providers covering your PIN code with transparent price estimates.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="h4 text-warning mb-2"><i class="bi bi-3-circle-fill" aria-hidden="true"></i></div>
+          <h3 class="h6 fw-bold">Track Progress &amp; Review</h3>
+          <p class="small text-muted mb-0">Approve quotations if required, follow status updates, and rate the completed service.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# Dynamic Service Categories #}
+<section class="mb-4" aria-labelledby="categoriesHeading">
+  <h2 id="categoriesHeading" class="h4 fw-bold mb-3">Supported Service Categories</h2>
+  {% if categories %}
+    <div class="row g-3">
+      {% for cat in categories %}
+        <div class="col-sm-6 col-lg-4">
+          <div class="card rr-card-interactive h-100">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <h3 class="h6 fw-bold mb-0">
+                  <i class="bi bi-wrench-adjustable text-warning me-1" aria-hidden="true"></i>
+                  {{ cat.name }}
+                </h3>
+                {% if cat.requires_quotation %}
+                  <span class="badge bg-info-subtle text-info-emphasis">Quotation Required</span>
+                {% else %}
+                  <span class="badge bg-secondary-subtle text-secondary-emphasis">Estimate Only</span>
+                {% endif %}
+              </div>
+              <p class="small text-muted mb-0">{{ cat.description or "Roadside assistance service." }}</p>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card"><div class="card-body text-muted">Service categories are configured by the administrator.</div></div>
+  {% endif %}
+</section>
+
+{# What RoadResQ Does and Does Not Do #}
+<section class="row g-3 mb-4" aria-label="Platform scope">
+  <div class="col-md-6">
+    <div class="card h-100 border-success">
+      <div class="card-body">
+        <h2 class="h5 fw-bold text-success mb-3"><i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>What RoadResQ Does</h2>
+        <ul class="mb-0 d-grid gap-2 small">
+          <li>Connects you with administrator-verified local mechanics and towing providers.</li>
+          <li>Matches by service category, 6-digit PIN code, and real-time provider availability.</li>
+          <li>Records versioned quotations, status history, and verified post-service reviews.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card h-100 border-danger">
+      <div class="card-body">
+        <h2 class="h5 fw-bold text-danger mb-3"><i class="bi bi-x-circle-fill me-2" aria-hidden="true"></i>What RoadResQ Does Not Do (v1)</h2>
+        <ul class="mb-0 d-grid gap-2 small">
+          <li><strong>Not</strong> an emergency dispatch service (call local emergency numbers if in danger).</li>
+          <li><strong>No</strong> live GPS tracking or guaranteed arrival time (ETA).</li>
+          <li><strong>No</strong> online payments, wallets, or in-app payment processing.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# FAQ Accordion #}
+<section class="mb-2" aria-labelledby="faqHeading">
+  <h2 id="faqHeading" class="h4 fw-bold mb-3">Frequently Asked Questions</h2>
+  <div class="accordion" id="landingFaq">
+    <div class="accordion-item">
+      <h3 class="accordion-header">
+        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
+          Are the listed prices final?
+        </button>
+      </h3>
+      <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#landingFaq">
+        <div class="accordion-body small">
+          No. Initial prices are indicative estimates. For categories requiring a quotation (such as Towing or Mechanic), work starts only after you accept the provider's quotation.
+        </div>
+      </div>
+    </div>
+    <div class="accordion-item">
+      <h3 class="accordion-header">
+        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
+          What happens if a provider rejects or does not respond?
+        </button>
+      </h3>
+      <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#landingFaq">
+        <div class="accordion-body small">
+          Your request stays <strong>Pending</strong>. If the provider rejects or does not respond within the 10-minute response window, you can immediately select another eligible provider without re-entering your details.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

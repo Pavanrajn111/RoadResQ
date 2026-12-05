@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException
 
 
@@ -54,6 +54,10 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(AppError)
     def handle_app_error(err: AppError):
+        if _wants_json():
+            return error_response(err.code, err.message, err.status_code, err.fields)
+        if err.status_code in {403, 404}:
+            return render_template(f"errors/{err.status_code}.html"), err.status_code
         return error_response(err.code, err.message, err.status_code, err.fields)
 
     @app.errorhandler(HTTPException)
@@ -72,6 +76,8 @@ def register_error_handlers(app: Flask) -> None:
         code = code_map.get(err.code or 500, "HTTP_ERROR")
         if _wants_json():
             return error_response(code, err.description or err.name, err.code or 500)
+        if err.code in {403, 404}:
+            return render_template(f"errors/{err.code}.html"), err.code
         return err
 
     @app.errorhandler(Exception)
@@ -83,4 +89,4 @@ def register_error_handlers(app: Flask) -> None:
                 "An unexpected error occurred.",
                 500,
             )
-        return ("Internal Server Error", 500)
+        return render_template("errors/500.html"), 500

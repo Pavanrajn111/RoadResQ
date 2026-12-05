@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "components/_macros.html" import empty_state, form_field, page_header, provider_card, request_timeline, skeleton, stat_tile, status_chip %}
+
+{% block content %}
+  {{ page_header("RoadResQ Design System Styleguide", "Development-only preview of U1 tokens, typography, and reusable Jinja macros.", "#", "Primary CTA") }}
+
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-3">{{ stat_tile("Pending Requests", "4", "bi-hourglass-split", "warning") }}</div>
+    <div class="col-sm-6 col-lg-3">{{ stat_tile("Active Jobs", "2", "bi-tools", "info") }}</div>
+    <div class="col-sm-6 col-lg-3">{{ stat_tile("Completed", "18", "bi-patch-check-fill", "success") }}</div>
+    <div class="col-sm-6 col-lg-3">{{ stat_tile("Cancelled", "1", "bi-x-circle-fill", "danger") }}</div>
+  </div>
+
+  <div class="card mb-4">
+    <div class="card-body">
+      <h2 class="h5 fw-bold mb-3">Status Chips (Text + Icon)</h2>
+      <div class="d-flex flex-wrap gap-2">
+        {{ status_chip("PENDING") }}
+        {{ status_chip("ACCEPTED") }}
+        {{ status_chip("ON_THE_WAY") }}
+        {{ status_chip("WORK_STARTED") }}
+        {{ status_chip("COMPLETED") }}
+        {{ status_chip("CANCELLED") }}
+        {{ status_chip("NO_RESPONSE") }}
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h5 fw-bold mb-3">Timeline &amp; Skeleton</h2>
+          {{ request_timeline(sample_history) }}
+          <hr />
+          {{ skeleton(3) }}
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      {{ provider_card(sample_provider) }}
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-lg-6">
+      <div class="card">
+        <div class="card-body">
+          <h2 class="h5 fw-bold mb-3">Form Field &amp; Interactive Controls</h2>
+          {{ form_field("sample_pin", "PIN Code", "560038", required=True, placeholder="6-digit PIN") }}
+          {{ form_field("sample_err", "With Validation Error", "123", error="Must be 6 digits.") }}
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn rr-btn-primary" onclick="RoadResQ.showToast('Saved successfully!', 'success')">Show Toast</button>
+            <form method="post" action="#" data-confirm="Confirm this destructive sample action?">
+              <button type="submit" class="btn btn-outline-danger">Test Confirm Modal</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      {{ empty_state("No Items Found", "Empty state with clear next step.", "bi-inbox", "#", "Add First Item") }}
+    </div>
+  </div>
+{% endblock %}

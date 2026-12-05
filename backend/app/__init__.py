@@ -56,6 +56,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     # CSRF protection for state-changing web requests & template helpers
     from app.services.authz import get_current_user
     from app.services.csrf import get_csrf_token, validate_csrf_token
+    from app.services.ui_helpers import format_paise, format_paise_range, get_status_meta
 
     @app.before_request
     def _enforce_web_csrf():
@@ -68,6 +69,10 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
             "csrf_token": get_csrf_token,
             "current_user": get_current_user(),
         }
+
+    app.jinja_env.globals["status_meta"] = get_status_meta
+    app.jinja_env.globals["format_paise_range"] = format_paise_range
+    app.add_template_filter(format_paise, name="paise")
 
     @app.template_filter("ist")
     def _format_ist(dt: datetime | None) -> str:

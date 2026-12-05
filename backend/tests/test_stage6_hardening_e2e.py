@@ -27,7 +27,7 @@ def test_accessibility_skip_link_and_safety_notice(client):
     html = client.get("/").get_data(as_text=True)
     assert "Skip to main content" in html
     assert 'id="main-content"' in html
-    assert "not</strong> an emergency service" in html
+    assert "not an emergency service" in html.lower()
 
 
 def test_ist_template_filter(app):

@@ -1,0 +1,126 @@
+"""Central UI presentation helpers: status labels/icons and INR paise formatting."""
+
+from __future__ import annotations
+
+STATUS_META: dict[str, dict[str, str]] = {
+    # BreakdownRequest lifecycle
+    "PENDING": {
+        "label": "Pending Provider",
+        "icon": "bi-hourglass-split",
+        "variant": "warning",
+    },
+    "ACCEPTED": {
+        "label": "Provider Accepted",
+        "icon": "bi-check-circle-fill",
+        "variant": "info",
+    },
+    "ON_THE_WAY": {
+        "label": "Provider On The Way",
+        "icon": "bi-truck",
+        "variant": "info",
+    },
+    "WORK_STARTED": {
+        "label": "Work Started",
+        "icon": "bi-tools",
+        "variant": "info",
+    },
+    "COMPLETED": {
+        "label": "Service Completed",
+        "icon": "bi-patch-check-fill",
+        "variant": "success",
+    },
+    "CANCELLED": {
+        "label": "Cancelled",
+        "icon": "bi-x-circle-fill",
+        "variant": "danger",
+    },
+    # ProviderAttempt outcomes
+    "OFFERED": {
+        "label": "Awaiting Response",
+        "icon": "bi-clock-history",
+        "variant": "warning",
+    },
+    "REJECTED": {
+        "label": "Rejected",
+        "icon": "bi-x-octagon-fill",
+        "variant": "danger",
+    },
+    "NO_RESPONSE": {
+        "label": "Timed Out (No Response)",
+        "icon": "bi-alarm",
+        "variant": "neutral",
+    },
+    # Provider verification & availability
+    "PENDING_VERIFICATION": {
+        "label": "Pending Verification",
+        "icon": "bi-shield-exclamation",
+        "variant": "warning",
+    },
+    "APPROVED": {
+        "label": "Verified Provider",
+        "icon": "bi-shield-check",
+        "variant": "success",
+    },
+    "SUSPENDED": {
+        "label": "Suspended",
+        "icon": "bi-slash-circle",
+        "variant": "danger",
+    },
+    "AVAILABLE": {
+        "label": "Available",
+        "icon": "bi-circle-fill",
+        "variant": "success",
+    },
+    "OFFLINE": {
+        "label": "Offline",
+        "icon": "bi-pause-circle",
+        "variant": "neutral",
+    },
+    "BUSY": {
+        "label": "Busy (Active Job)",
+        "icon": "bi-briefcase-fill",
+        "variant": "info",
+    },
+    # Quotations
+    "PROPOSED": {
+        "label": "Quotation Proposed",
+        "icon": "bi-receipt",
+        "variant": "warning",
+    },
+    "DECLINED": {
+        "label": "Quotation Declined",
+        "icon": "bi-x-circle",
+        "variant": "danger",
+    },
+    "SUPERSEDED": {
+        "label": "Superseded",
+        "icon": "bi-arrow-repeat",
+        "variant": "neutral",
+    },
+}
+
+
+def get_status_meta(status: str | None) -> dict[str, str]:
+    """Return central label, Bootstrap icon class, and semantic variant for a status."""
+    key = (status or "").strip().upper()
+    return STATUS_META.get(
+        key,
+        {"label": key or "Unknown", "icon": "bi-question-circle", "variant": "neutral"},
+    )
+
+
+def format_paise(amount_paise: int | None) -> str:
+    """Format integer paise into INR display string (e.g. 25000 -> ₹250)."""
+    if amount_paise is None:
+        return "—"
+    rupees = amount_paise / 100
+    if amount_paise % 100 == 0:
+        return f"₹{int(rupees):,}"
+    return f"₹{rupees:,.2f}"
+
+
+def format_paise_range(min_paise: int | None, max_paise: int | None) -> str:
+    """Format an indicative price range clearly labelled as an estimate."""
+    if min_paise is None or max_paise is None:
+        return "Estimate unavailable"
+    return f"Estimate {format_paise(min_paise)}–{format_paise(max_paise)}"

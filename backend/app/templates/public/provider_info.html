@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "components/_macros.html" import page_header %}
+
+{% block content %}
+  {{ page_header("Join RoadResQ as a Service Provider", "Reach vehicle owners in your Bengaluru PIN codes with structured breakdown requests.", url_for('web.register', role='PROVIDER'), "Register as Provider", "bi-shop") }}
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h6 fw-bold"><i class="bi bi-shield-check text-warning me-2" aria-hidden="true"></i>1. Admin Verification</h2>
+          <p class="small text-muted mb-0">Submit your workshop name and address. Every provider starts as Pending Verification until reviewed by an administrator.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h6 fw-bold"><i class="bi bi-geo-alt text-warning me-2" aria-hidden="true"></i>2. Services &amp; PIN Areas</h2>
+          <p class="small text-muted mb-0">Configure the exact categories you offer, indicative price estimates, 6-digit PIN coverage, and Available/Offline status.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h6 fw-bold"><i class="bi bi-kanban text-warning me-2" aria-hidden="true"></i>3. Controlled Capacity</h2>
+          <p class="small text-muted mb-0">Accept requests within your active-job limit, send quotations where required, and update progress step-by-step.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

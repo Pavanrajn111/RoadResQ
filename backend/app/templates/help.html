@@ -1,16 +1,61 @@
 {% extends "base.html" %}
-{% block content %}
-<div class="card shadow-sm border-0">
-  <div class="card-body p-4">
-    <h1 class="h4 mb-3">Help &amp; About RoadResQ</h1>
-    <p>
-      RoadResQ helps vehicle owners coordinate roadside assistance with admin-verified local service providers.
-    </p>
-    <ul>
-      <li>Supported services: Puncture Repair, Battery Assistance, Mechanic, Towing, and Emergency Fuel.</li>
-      <li>All prices shown before a confirmed quotation are estimates.</li>
-      <li>RoadResQ does not provide live GPS tracking, guaranteed ETA, or online payments in v1.</li>
-    </ul>
+{% from "components/_macros.html" import page_header %}
+
+{% block full_safety_notice %}
+<div class="container mt-3">
+  <div class="alert rr-safety-banner mb-0" role="note" aria-label="Full safety notice">
+    <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+    <strong>Safety Notice:</strong> RoadResQ is <strong>not</strong> an emergency service.
+    In immediate danger or a medical, police, or fire emergency, contact local emergency services.
+    Initial version has no live GPS, guaranteed ETA, or online payments.
   </div>
 </div>
+{% endblock %}
+
+{% block content %}
+  {{ page_header("Help & Frequently Asked Questions", "Find answers about requesting breakdown assistance, provider verification, and quotations.") }}
+
+  <div class="card mb-4">
+    <div class="card-body">
+      <label for="faqSearch" class="form-label fw-semibold">Search Help Topics</label>
+      <div class="input-group">
+        <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+        <input type="search" id="faqSearch" class="form-control" placeholder="Type a keyword (e.g. quotation, timeout, PIN, photo, cancel)..." />
+      </div>
+    </div>
+  </div>
+
+  <div class="accordion" id="helpFaqList">
+    {% set faqs = [
+      ("How do I submit a breakdown request?", "Sign in as a Customer, add your two-wheeler or four-wheeler under Vehicles, then open Request Help to enter your 6-digit PIN code, locality, landmark, and problem description."),
+      ("What happens if a provider rejects or times out?", "Providers have a 10-minute response window. If they reject or time out (NO_RESPONSE), your request stays Pending and you can select another eligible provider."),
+      ("When is a quotation required?", "Categories like Towing and Mechanic require a quotation by default. Work Started is blocked until you accept the provider's proposed quotation."),
+      ("Can I cancel my request?", "Customers can cancel while the request is Pending. Once Accepted, cancellation requires provider or admin handling. Once Work Started begins, cancellation is blocked."),
+      ("How are uploaded photos handled?", "Photos (JPG, PNG, WEBP up to 5 MB) are validated, re-encoded to strip EXIF metadata, stored privately outside static files, and accessible only to you, the assigned provider, and admins.")
+    ] %}
+    {% for q, a in faqs %}
+      <div class="accordion-item rr-faq-item" data-faq-text="{{ (q ~ ' ' ~ a)|lower }}">
+        <h2 class="accordion-header">
+          <button class="accordion-button {% if not loop.first %}collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#helpFaq{{ loop.index }}">
+            {{ q }}
+          </button>
+        </h2>
+        <div id="helpFaq{{ loop.index }}" class="accordion-collapse collapse {% if loop.first %}show{% endif %}" data-bs-parent="#helpFaqList">
+          <div class="accordion-body small">{{ a }}</div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById("faqSearch")?.addEventListener("input", function (e) {
+    const q = (e.target.value || "").trim().toLowerCase();
+    document.querySelectorAll(".rr-faq-item").forEach(function (item) {
+      const text = item.getAttribute("data-faq-text") || "";
+      item.style.display = !q || text.includes(q) ? "" : "none";
+    });
+  });
+</script>
 {% endblock %}

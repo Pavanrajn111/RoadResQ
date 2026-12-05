@@ -13,7 +13,7 @@ def test_web_index_renders_safety_notice_and_manifest(client):
     assert resp.status_code == 200
     body = resp.get_data(as_text=True)
     assert "RoadResQ" in body
-    assert "not" in body and "emergency service" in body
+    assert "not an emergency service" in body.lower()
     assert "manifest.webmanifest" in body
 
 

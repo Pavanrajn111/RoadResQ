@@ -1,42 +1,89 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="row justify-content-center">
-  <div class="col-md-6 col-lg-4">
-    <div class="card shadow-sm border-0">
+  <div class="col-md-7 col-lg-5">
+    <div class="card shadow-sm">
       <div class="card-body p-4">
-        <h1 class="h4 mb-3">Sign In</h1>
+        <h1 class="h4 fw-bold mb-1">Sign In to RoadResQ</h1>
+        <p class="text-muted small mb-3">Access your customer, provider, or administrator dashboard.</p>
 
         {% if error_message %}
-          <div class="alert alert-danger" role="alert">{{ error_message }}</div>
+          <div class="alert alert-danger d-flex align-items-center gap-2" role="alert">
+            <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+            <span>{{ error_message }}</span>
+          </div>
         {% endif %}
 
         <form method="post" action="{{ url_for('web.login') }}" novalidate>
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 
           <div class="mb-3">
-            <label for="email" class="form-label">Email Address</label>
-            <input type="email" class="form-control" id="email" name="email" value="{{ form_data.get('email', '') }}" required />
+            <label for="email" class="form-label fw-semibold">Email Address</label>
+            <input
+              type="email"
+              class="form-control {% if field_errors.get('email') %}is-invalid{% endif %}"
+              id="email"
+              name="email"
+              value="{{ form_data.get('email', '') }}"
+              autocomplete="email"
+              required
+            />
             {% if field_errors.get('email') %}
-              <div class="text-danger small mt-1">{{ field_errors['email'][0] }}</div>
+              <div class="invalid-feedback d-block">{{ field_errors['email'][0] }}</div>
             {% endif %}
           </div>
 
           <div class="mb-3">
-            <label for="password" class="form-label">Password</label>
-            <input type="password" class="form-control" id="password" name="password" required />
+            <label for="password" class="form-label fw-semibold">Password</label>
+            <div class="input-group">
+              <input
+                type="password"
+                class="form-control {% if field_errors.get('password') %}is-invalid{% endif %}"
+                id="password"
+                name="password"
+                autocomplete="current-password"
+                required
+              />
+              <button
+                type="button"
+                class="btn btn-outline-secondary rr-toggle-pw"
+                data-target="password"
+                aria-label="Show password"
+              >
+                <i class="bi bi-eye" aria-hidden="true"></i>
+              </button>
+            </div>
             {% if field_errors.get('password') %}
-              <div class="text-danger small mt-1">{{ field_errors['password'][0] }}</div>
+              <div class="invalid-feedback d-block">{{ field_errors['password'][0] }}</div>
             {% endif %}
           </div>
 
-          <button type="submit" class="btn rr-btn-primary w-100">Sign In</button>
+          <button type="submit" class="btn rr-btn-primary w-100" data-loading-text="Signing in...">
+            Sign In
+          </button>
         </form>
 
-        <p class="text-muted small mt-3 mb-0">
+        <p class="text-muted small mt-3 mb-0 text-center">
           New to RoadResQ? <a href="{{ url_for('web.register') }}">Create an account</a>
         </p>
       </div>
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll(".rr-toggle-pw").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const input = document.getElementById(btn.getAttribute("data-target"));
+      const icon = btn.querySelector("i");
+      if (!input) return;
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      if (icon) icon.className = show ? "bi bi-eye-slash" : "bi bi-eye";
+    });
+  });
+</script>
 {% endblock %}
