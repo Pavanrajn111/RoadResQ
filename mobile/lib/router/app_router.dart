@@ -2,8 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../providers/app_providers.dart';
+import '../screens/customer/breakdown_wizard_screen.dart';
+import '../screens/customer/customer_home_screen.dart';
+import '../screens/customer/request_detail_screen.dart';
+import '../screens/customer/vehicle_list_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/onboarding_screen.dart';
+import '../screens/provider/provider_home_screen.dart';
+import '../screens/provider/provider_requests_screen.dart';
+import '../screens/provider/provider_services_areas_screen.dart';
 import '../screens/register_screen.dart';
 import '../screens/role_home_placeholder.dart';
 import '../screens/splash_screen.dart';
@@ -38,9 +45,26 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/home',
         builder: (_, __) {
           final user = ref.read(authStateProvider).valueOrNull!;
+          if (user.role == 'CUSTOMER') {
+            return CustomerHomeScreen(user: user);
+          }
+          if (user.role == 'PROVIDER') {
+            return ProviderHomeScreen(user: user);
+          }
           return RoleHomePlaceholder(user: user);
         },
       ),
+      GoRoute(path: '/customer/vehicles', builder: (_, __) => const VehicleListScreen()),
+      GoRoute(path: '/customer/request/new', builder: (_, __) => const BreakdownWizardScreen()),
+      GoRoute(
+        path: '/customer/requests/:id',
+        builder: (_, state) {
+          final id = int.parse(state.pathParameters['id']!);
+          return RequestDetailScreen(requestId: id);
+        },
+      ),
+      GoRoute(path: '/provider/requests', builder: (_, __) => const ProviderRequestsScreen()),
+      GoRoute(path: '/provider/services', builder: (_, __) => const ProviderServicesAreasScreen()),
     ],
   );
 });

@@ -4,6 +4,8 @@ import '../core/network/api_client.dart';
 import '../core/storage/token_storage.dart';
 import '../models/auth_models.dart';
 import '../repositories/auth_repository.dart';
+import '../repositories/customer_repository.dart';
+import '../repositories/provider_repository.dart';
 
 final tokenStorageProvider = Provider<TokenStorage>((ref) => const TokenStorage());
 
@@ -23,6 +25,14 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     onSessionExpired: () => ref.read(authStateProvider.notifier).forceSignedOut(),
   );
 });
+
+final customerRepositoryProvider = Provider<CustomerRepository>(
+  (ref) => CustomerRepository(ref.watch(apiClientProvider)),
+);
+
+final providerRepositoryProvider = Provider<ProviderRepository>(
+  (ref) => ProviderRepository(ref.watch(apiClientProvider)),
+);
 
 class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
   final AuthRepository _repo;
