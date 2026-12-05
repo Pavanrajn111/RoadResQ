@@ -34,6 +34,7 @@ class CustomerProfile(db.Model):
         Integer, ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False
     )
     preferred_area: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    emergency_contact: Mapped[str | None] = mapped_column(String(30), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )

@@ -299,6 +299,7 @@ def customer_profile():
                 name=request.form.get("name"),
                 phone=request.form.get("phone"),
                 preferred_area=request.form.get("preferred_area"),
+                emergency_contact=request.form.get("emergency_contact"),
             )
             flash("Profile updated.", "success")
         except AppError as err:

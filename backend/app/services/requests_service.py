@@ -41,7 +41,12 @@ def get_or_create_customer_profile(user_id: int) -> CustomerProfile:
 
 
 def update_customer_profile(
-    user: User, *, name: str | None = None, phone: str | None = None, preferred_area: str | None = None
+    user: User,
+    *,
+    name: str | None = None,
+    phone: str | None = None,
+    preferred_area: str | None = None,
+    emergency_contact: str | None = None,
 ) -> tuple[User, CustomerProfile]:
     if name is not None:
         clean_name = name.strip()
@@ -57,6 +62,8 @@ def update_customer_profile(
         db.session.add(prof)
     if preferred_area is not None:
         prof.preferred_area = preferred_area.strip()[:120] or None
+    if emergency_contact is not None:
+        prof.emergency_contact = emergency_contact.strip()[:30] or None
 
     db.session.commit()
     return user, prof

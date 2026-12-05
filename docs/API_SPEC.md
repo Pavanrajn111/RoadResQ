@@ -420,6 +420,28 @@ Shared REST API for the RoadResQ Web and Android clients. Updated before impleme
 - **Responses:**
   - `200`: Paginated requests (`BreakdownRequestListResponse`)
 
+### `GET /admin/users`
+- **Summary:** List users with optional search and role filter (paginated)
+- **Tag:** Admin | **Operation ID:** `adminListUsers` | **Auth:** Required
+- **Parameters:**
+  - `q` (query, required=False)
+  - `role` (query, required=False)
+  - `page` (query, required=False)
+  - `per_page` (query, required=False)
+- **Responses:**
+  - `200`: Paginated users (`UserListResponse`)
+
+### `GET /admin/providers`
+- **Summary:** List all providers with optional search and status filter (paginated)
+- **Tag:** Admin | **Operation ID:** `adminListProviders` | **Auth:** Required
+- **Parameters:**
+  - `q` (query, required=False)
+  - `status` (query, required=False)
+  - `page` (query, required=False)
+  - `per_page` (query, required=False)
+- **Responses:**
+  - `200`: Paginated providers (`ProviderListResponse`)
+
 ### `GET /notifications`
 - **Summary:** List authenticated user's in-app notifications (paginated)
 - **Tag:** Notifications | **Operation ID:** `listNotifications` | **Auth:** Required
@@ -643,6 +665,7 @@ Shared REST API for the RoadResQ Web and Android clients. Updated before impleme
 |---|---|---|---|
 | `user` | `UserSchema` | Yes |  |
 | `preferred_area` | `string (nullable)` | No |  |
+| `emergency_contact` | `string (nullable)` | No |  |
 
 ### `CustomerProfileUpdateRequest`
 | Field | Type | Required | Notes |
@@ -650,6 +673,13 @@ Shared REST API for the RoadResQ Web and Android clients. Updated before impleme
 | `name` | `string` | No |  |
 | `phone` | `string` | No |  |
 | `preferred_area` | `string` | No |  |
+| `emergency_contact` | `string` | No |  |
+
+### `UserListResponse`
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | `array` | Yes |  |
+| `pagination` | `PaginationMeta` | Yes |  |
 
 ### `VehicleRequest`
 | Field | Type | Required | Notes |

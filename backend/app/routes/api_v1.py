@@ -361,7 +361,7 @@ def get_my_profile():
     user = get_current_user()
     assert user is not None
     prof = get_or_create_customer_profile(user.id)
-    return jsonify({"user": user.to_dict(), "preferred_area": prof.preferred_area}), 200
+    return jsonify({"user": user.to_dict(), "preferred_area": prof.preferred_area, "emergency_contact": prof.emergency_contact}), 200
 
 
 @api_v1_bp.put("/me")
@@ -377,8 +377,9 @@ def update_my_profile():
         name=data.get("name"),
         phone=data.get("phone"),
         preferred_area=data.get("preferred_area"),
+        emergency_contact=data.get("emergency_contact"),
     )
-    return jsonify({"user": updated_user.to_dict(), "preferred_area": prof.preferred_area}), 200
+    return jsonify({"user": updated_user.to_dict(), "preferred_area": prof.preferred_area, "emergency_contact": prof.emergency_contact}), 200
 
 
 @api_v1_bp.get("/vehicles")
@@ -822,6 +823,36 @@ def admin_requests_endpoint():
     )
     items, meta = paginate_query(query, page, per_page)
     return jsonify({"items": [r.to_dict() for r in items], "pagination": meta}), 200
+
+
+@api_v1_bp.get("/admin/users")
+@require_role("ADMIN")
+def admin_list_users_endpoint():
+    page, per_page = _page_args()
+    q = (request.args.get("q") or "").strip()
+    role = (request.args.get("role") or "").strip().upper()
+    query = db.session.query(User)
+    if role in {"CUSTOMER", "PROVIDER", "ADMIN"}:
+        query = query.filter(User.role == role)
+    if q:
+        query = query.filter((User.name.ilike(f"%{q}%")) | (User.email.ilike(f"%{q}%")))
+    items, meta = paginate_query(query.order_by(User.id.desc()), page, per_page)
+    return jsonify({"items": [u.to_dict() for u in items], "pagination": meta}), 200
+
+
+@api_v1_bp.get("/admin/providers")
+@require_role("ADMIN")
+def admin_list_providers_endpoint():
+    page, per_page = _page_args()
+    q = (request.args.get("q") or "").strip()
+    status = (request.args.get("status") or request.args.get("verification_status") or "").strip().upper()
+    query = db.session.query(ProviderProfile)
+    if status in {"PENDING_VERIFICATION", "APPROVED", "REJECTED", "SUSPENDED"}:
+        query = query.filter(ProviderProfile.verification_status == status)
+    if q:
+        query = query.filter(ProviderProfile.business_name.ilike(f"%{q}%"))
+    items, meta = paginate_query(query.order_by(ProviderProfile.id.desc()), page, per_page)
+    return jsonify({"items": [p.to_dict() for p in items], "pagination": meta}), 200
 
 
 # ---------------------------------------------------------------------------
