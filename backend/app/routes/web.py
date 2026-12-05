@@ -1,0 +1,678 @@
+"""Thin web routes blueprint: public pages, session auth, and Stage 2 provider/admin pages."""
+
+from __future__ import annotations
+
+from flask import (
+    Blueprint,
+    current_app,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    session,
+    url_for,
+)
+
+from app.errors import AppError
+from app.extensions import db, limiter
+from app.models.audit import AuditLog
+from app.models.provider import ProviderArea, ProviderProfile, ProviderService, ServiceCategory
+from app.models.request import (
+    BreakdownRequest,
+    ProviderAttempt,
+    Quotation,
+    RequestStatusHistory,
+    Review,
+    Vehicle,
+)
+from app.models.user import User
+from app.services.attempts import (
+    accept_attempt,
+    expire_overdue_attempts,
+    reject_attempt,
+    select_provider_for_request,
+)
+from app.services.auth_service import authenticate_user, register_user
+from app.services.authz import get_current_user, require_auth, require_role
+from app.services.availability import set_provider_availability
+from app.services.matching import find_matching_providers
+from app.services.quotations import decide_quotation, submit_quotation
+from app.services.reviews import submit_review
+from app.services.status_machine import transition_request_status
+from app.services.providers import (
+    create_category,
+    create_provider_profile,
+    deactivate_provider_area,
+    deactivate_provider_service,
+    decide_provider_verification,
+    update_category,
+    update_provider_profile,
+    upsert_provider_area,
+    upsert_provider_service,
+)
+from app.services.requests_service import (
+    create_breakdown_request,
+    create_vehicle,
+    deactivate_vehicle,
+    get_authorized_request,
+    get_owned_vehicle,
+)
+from app.services.uploads import resolve_photo_path
+from app.services.validators import (
+    validate_breakdown_request_payload,
+    validate_category_payload,
+    validate_login_payload,
+    validate_provider_area_payload,
+    validate_provider_profile_payload,
+    validate_provider_service_payload,
+    validate_register_payload,
+    validate_vehicle_payload,
+)
+
+web_bp = Blueprint("web", __name__)
+
+_ROLE_HOME = {
+    "CUSTOMER": "web.customer_dashboard",
+    "PROVIDER": "web.provider_dashboard",
+    "ADMIN": "web.admin_dashboard",
+}
+
+
+def _redirect_for_role(role: str):
+    return redirect(url_for(_ROLE_HOME.get(role, "web.index")))
+
+
+@web_bp.get("/")
+def index():
+    user = get_current_user()
+    if user is not None:
+        return _redirect_for_role(user.role)
+    categories = (
+        db.session.query(ServiceCategory)
+        .filter(ServiceCategory.is_active.is_(True))
+        .order_by(ServiceCategory.id.asc())
+        .all()
+    )
+    return render_template("base.html", page_title="RoadResQ — Roadside Assistance", categories=categories)
+
+
+@web_bp.get("/health")
+def health():
+    return jsonify({"status": "ok", "service": "roadresq-web"}), 200
+
+
+@web_bp.get("/help")
+def help_page():
+    return render_template("help.html", page_title="Help & About — RoadResQ")
+
+
+@web_bp.route("/register", methods=["GET", "POST"])
+def register():
+    if get_current_user() is not None:
+        return _redirect_for_role(get_current_user().role)  # type: ignore[union-attr]
+
+    if request.method == "POST":
+        try:
+            payload = validate_register_payload(request.form.to_dict())
+            user = register_user(**payload)
+            session.clear()
+            session["user_id"] = user.id
+            flash("Account created successfully.", "success")
+            return _redirect_for_role(user.role)
+        except AppError as err:
+            return (
+                render_template(
+                    "auth/register.html",
+                    page_title="Register — RoadResQ",
+                    error_message=err.message,
+                    field_errors=err.fields,
+                    form_data=request.form,
+                ),
+                err.status_code,
+            )
+
+    return render_template("auth/register.html", page_title="Register — RoadResQ", field_errors={}, form_data={})
+
+
+@web_bp.route("/login", methods=["GET", "POST"])
+@limiter.limit(lambda: current_app.config["LOGIN_RATE_LIMIT"], methods=["POST"])
+def login():
+    if get_current_user() is not None:
+        return _redirect_for_role(get_current_user().role)  # type: ignore[union-attr]
+
+    if request.method == "POST":
+        try:
+            payload = validate_login_payload(request.form.to_dict())
+            user = authenticate_user(payload["email"], payload["password"])
+            session.clear()
+            session["user_id"] = user.id
+            flash("Signed in successfully.", "success")
+            return _redirect_for_role(user.role)
+        except AppError as err:
+            return (
+                render_template(
+                    "auth/login.html",
+                    page_title="Sign In — RoadResQ",
+                    error_message=err.message,
+                    field_errors=err.fields,
+                    form_data=request.form,
+                ),
+                err.status_code,
+            )
+
+    return render_template("auth/login.html", page_title="Sign In — RoadResQ", field_errors={}, form_data={})
+
+
+@web_bp.post("/logout")
+def logout():
+    session.clear()
+    flash("You have been signed out.", "info")
+    return redirect(url_for("web.index"))
+
+
+# ---------------------------------------------------------------------------
+# Customer Web Area
+# ---------------------------------------------------------------------------
+
+
+@web_bp.get("/customer/dashboard")
+@require_role("CUSTOMER")
+def customer_dashboard():
+    user = get_current_user()
+    assert user is not None
+    vehicles = (
+        db.session.query(Vehicle)
+        .filter(Vehicle.customer_id == user.id, Vehicle.is_active.is_(True))
+        .all()
+    )
+    recent_requests = (
+        db.session.query(BreakdownRequest)
+        .filter(BreakdownRequest.customer_id == user.id)
+        .order_by(BreakdownRequest.created_at.desc())
+        .limit(5)
+        .all()
+    )
+    return render_template(
+        "dashboards/customer.html",
+        page_title="Customer Dashboard — RoadResQ",
+        vehicles=vehicles,
+        recent_requests=recent_requests,
+    )
+
+
+@web_bp.route("/customer/vehicles", methods=["GET", "POST"])
+@require_role("CUSTOMER")
+def customer_vehicles():
+    user = get_current_user()
+    assert user is not None
+
+    if request.method == "POST":
+        action = request.form.get("action")
+        try:
+            if action == "add":
+                payload = validate_vehicle_payload(request.form.to_dict())
+                create_vehicle(customer_id=user.id, **payload)
+                flash("Vehicle added.", "success")
+            elif action == "delete":
+                v = get_owned_vehicle(int(request.form["vehicle_id"]), user)
+                deactivate_vehicle(v)
+                flash("Vehicle removed.", "info")
+        except (AppError, ValueError) as err:
+            flash(err.message if isinstance(err, AppError) else "Invalid input.", "danger")
+        return redirect(url_for("web.customer_vehicles"))
+
+    vehicles = (
+        db.session.query(Vehicle)
+        .filter(Vehicle.customer_id == user.id, Vehicle.is_active.is_(True))
+        .order_by(Vehicle.id.desc())
+        .all()
+    )
+    return render_template("customer/vehicles.html", page_title="My Vehicles — RoadResQ", vehicles=vehicles)
+
+
+@web_bp.route("/customer/request/new", methods=["GET", "POST"])
+@require_role("CUSTOMER")
+def customer_request_new():
+    user = get_current_user()
+    assert user is not None
+    vehicles = (
+        db.session.query(Vehicle)
+        .filter(Vehicle.customer_id == user.id, Vehicle.is_active.is_(True))
+        .all()
+    )
+    categories = (
+        db.session.query(ServiceCategory)
+        .filter(ServiceCategory.is_active.is_(True))
+        .order_by(ServiceCategory.name.asc())
+        .all()
+    )
+
+    if request.method == "POST":
+        try:
+            payload = validate_breakdown_request_payload(request.form.to_dict())
+            idem_key = request.form.get("idempotency_key") or None
+            _, req_dict = create_breakdown_request(
+                customer=user,
+                photo_file=request.files.get("photo"),
+                idempotency_key=idem_key,
+                **payload,
+            )
+            flash(f"Breakdown request submitted! Reference: {req_dict['reference_number']}", "success")
+            return redirect(url_for("web.customer_request_detail", request_id=req_dict["id"]))
+        except AppError as err:
+            return (
+                render_template(
+                    "customer/request_wizard.html",
+                    page_title="Request Assistance — RoadResQ",
+                    vehicles=vehicles,
+                    categories=categories,
+                    error_message=err.message,
+                    field_errors=err.fields,
+                    form_data=request.form,
+                ),
+                err.status_code,
+            )
+
+    import uuid
+
+    return render_template(
+        "customer/request_wizard.html",
+        page_title="Request Assistance — RoadResQ",
+        vehicles=vehicles,
+        categories=categories,
+        field_errors={},
+        form_data={},
+        idempotency_key=str(uuid.uuid4()),
+    )
+
+
+@web_bp.get("/customer/requests")
+@require_role("CUSTOMER")
+def customer_requests():
+    user = get_current_user()
+    assert user is not None
+    requests_list = (
+        db.session.query(BreakdownRequest)
+        .filter(BreakdownRequest.customer_id == user.id)
+        .order_by(BreakdownRequest.created_at.desc())
+        .all()
+    )
+    return render_template(
+        "customer/requests.html",
+        page_title="My Requests — RoadResQ",
+        requests_list=requests_list,
+    )
+
+
+@web_bp.route("/customer/requests/<int:request_id>", methods=["GET", "POST"])
+@require_role("CUSTOMER")
+def customer_request_detail(request_id: int):
+    user = get_current_user()
+    assert user is not None
+    expire_overdue_attempts(request_id=request_id)
+    req = get_authorized_request(request_id, user)
+
+    if request.method == "POST":
+        action = request.form.get("action")
+        try:
+            if action == "select_provider":
+                select_provider_for_request(
+                    customer=user,
+                    request_id=req.id,
+                    provider_id=int(request.form["provider_id"]),
+                    idempotency_key=request.form.get("idempotency_key") or None,
+                )
+                flash("Provider selected and offer sent!", "success")
+            elif action == "cancel":
+                transition_request_status(
+                    actor=user,
+                    request_id=req.id,
+                    target_status="CANCELLED",
+                    note=request.form.get("note"),
+                )
+                flash("Request cancelled.", "info")
+            elif action == "quotation_decision":
+                decide_quotation(
+                    customer=user,
+                    request_id=req.id,
+                    decision=request.form.get("decision", ""),
+                )
+                flash("Quotation decision recorded.", "success")
+            elif action == "submit_review":
+                submit_review(
+                    customer=user,
+                    request_id=req.id,
+                    rating=int(request.form["rating"]),
+                    comment=request.form.get("comment"),
+                )
+                flash("Thank you for your review!", "success")
+        except (AppError, ValueError) as err:
+            flash(err.message if isinstance(err, AppError) else "Invalid action.", "danger")
+        return redirect(url_for("web.customer_request_detail", request_id=req.id))
+
+    attempts = (
+        db.session.query(ProviderAttempt)
+        .filter(ProviderAttempt.request_id == req.id)
+        .order_by(ProviderAttempt.offered_at.desc())
+        .all()
+    )
+    quotations = (
+        db.session.query(Quotation)
+        .filter(Quotation.request_id == req.id)
+        .order_by(Quotation.version.desc())
+        .all()
+    )
+    history = (
+        db.session.query(RequestStatusHistory)
+        .filter(RequestStatusHistory.request_id == req.id)
+        .order_by(RequestStatusHistory.created_at.asc())
+        .all()
+    )
+    review = db.session.query(Review).filter(Review.request_id == req.id).first()
+    has_active_offer = any(a.outcome == "OFFERED" for a in attempts)
+    matches = find_matching_providers(req) if (req.status == "PENDING" and not has_active_offer) else []
+    return render_template(
+        "customer/request_detail.html",
+        page_title=f"Request {req.reference_number} — RoadResQ",
+        req=req,
+        attempts=attempts,
+        quotations=quotations,
+        history=history,
+        review=review,
+        has_active_offer=has_active_offer,
+        matches=matches,
+    )
+
+
+@web_bp.get("/requests/<int:request_id>/photo")
+@require_auth
+def web_request_photo(request_id: int):
+    user = get_current_user()
+    assert user is not None
+    req = get_authorized_request(request_id, user)
+    if not req.photo_path:
+        raise AppError("NOT_FOUND", "Photo not found.", 404)
+    return send_file(resolve_photo_path(req.photo_path))
+
+
+# ---------------------------------------------------------------------------
+# Provider Web Area (Stage 2)
+# ---------------------------------------------------------------------------
+
+
+@web_bp.route("/provider/dashboard", methods=["GET", "POST"])
+@require_role("PROVIDER")
+def provider_dashboard():
+    user = get_current_user()
+    assert user is not None
+    provider = db.session.query(ProviderProfile).filter(ProviderProfile.user_id == user.id).first()
+
+    if request.method == "POST":
+        action = request.form.get("action")
+        try:
+            if action == "save_profile":
+                payload = validate_provider_profile_payload(request.form.to_dict())
+                if provider is None:
+                    provider = create_provider_profile(user_id=user.id, **payload)
+                    flash("Provider profile submitted for admin verification.", "success")
+                else:
+                    provider = update_provider_profile(provider, **payload)
+                    flash("Provider profile updated.", "success")
+            elif action == "toggle_availability" and provider is not None:
+                target = request.form.get("availability_status", "")
+                set_provider_availability(provider, target)
+                flash(f"Availability set to {target}.", "success")
+        except AppError as err:
+            flash(err.message, "danger")
+        return redirect(url_for("web.provider_dashboard"))
+
+    return render_template(
+        "dashboards/provider.html",
+        page_title="Provider Dashboard — RoadResQ",
+        provider=provider,
+    )
+
+
+@web_bp.route("/provider/services", methods=["GET", "POST"])
+@require_role("PROVIDER")
+def provider_services():
+    user = get_current_user()
+    assert user is not None
+    provider = db.session.query(ProviderProfile).filter(ProviderProfile.user_id == user.id).first()
+    if provider is None:
+        flash("Please submit your provider business profile first.", "warning")
+        return redirect(url_for("web.provider_dashboard"))
+
+    if request.method == "POST":
+        action = request.form.get("action")
+        try:
+            if action == "add_service":
+                form = request.form.to_dict()
+                # Web form takes rupees or paise; convert rupees if provided
+                if "min_rupees" in form and "max_rupees" in form:
+                    form["indicative_min_price"] = int(float(form["min_rupees"]) * 100)
+                    form["indicative_max_price"] = int(float(form["max_rupees"]) * 100)
+                payload = validate_provider_service_payload(form)
+                upsert_provider_service(provider, **payload)
+                flash("Service saved (price shown as estimate).", "success")
+            elif action == "remove_service":
+                deactivate_provider_service(provider, int(request.form["service_id"]))
+                flash("Service deactivated.", "info")
+            elif action == "add_area":
+                payload = validate_provider_area_payload(request.form.to_dict())
+                upsert_provider_area(provider, **payload)
+                flash("PIN coverage area added.", "success")
+            elif action == "remove_area":
+                deactivate_provider_area(provider, int(request.form["area_id"]))
+                flash("PIN coverage area deactivated.", "info")
+        except (AppError, ValueError) as err:
+            msg = err.message if isinstance(err, AppError) else "Invalid input."
+            flash(msg, "danger")
+        return redirect(url_for("web.provider_services"))
+
+    categories = (
+        db.session.query(ServiceCategory)
+        .filter(ServiceCategory.is_active.is_(True))
+        .order_by(ServiceCategory.name.asc())
+        .all()
+    )
+    services = (
+        db.session.query(ProviderService)
+        .filter(ProviderService.provider_id == provider.id, ProviderService.is_active.is_(True))
+        .all()
+    )
+    areas = (
+        db.session.query(ProviderArea)
+        .filter(ProviderArea.provider_id == provider.id, ProviderArea.is_active.is_(True))
+        .all()
+    )
+    return render_template(
+        "provider/services.html",
+        page_title="Services & PIN Areas — RoadResQ",
+        provider=provider,
+        categories=categories,
+        services=services,
+        areas=areas,
+    )
+
+
+@web_bp.route("/provider/requests", methods=["GET", "POST"])
+@require_role("PROVIDER")
+def provider_requests():
+    user = get_current_user()
+    assert user is not None
+    provider = db.session.query(ProviderProfile).filter(ProviderProfile.user_id == user.id).first()
+    if provider is None:
+        flash("Please submit your provider business profile first.", "warning")
+        return redirect(url_for("web.provider_dashboard"))
+
+    expire_overdue_attempts(provider_id=provider.id)
+
+    if request.method == "POST":
+        action = request.form.get("action")
+        try:
+            req_id = int(request.form["request_id"])
+            if action == "accept":
+                accept_attempt(provider_user=user, request_id=req_id)
+                flash("Request accepted! You are now assigned to this job.", "success")
+            elif action == "reject":
+                reject_attempt(
+                    provider_user=user,
+                    request_id=req_id,
+                    reason=request.form.get("reason", ""),
+                )
+                flash("Request rejected.", "info")
+            elif action == "submit_quotation":
+                amount_paise = int(float(request.form["amount_rupees"]) * 100)
+                submit_quotation(
+                    provider_user=user,
+                    request_id=req_id,
+                    amount=amount_paise,
+                    notes=request.form.get("notes"),
+                )
+                flash("Quotation submitted.", "success")
+            elif action == "update_status":
+                transition_request_status(
+                    actor=user,
+                    request_id=req_id,
+                    target_status=request.form.get("status", ""),
+                    note=request.form.get("note"),
+                )
+                flash("Request status updated.", "success")
+        except (AppError, ValueError) as err:
+            flash(err.message if isinstance(err, AppError) else "Invalid request.", "danger")
+        return redirect(url_for("web.provider_requests"))
+
+    items = (
+        db.session.query(ProviderAttempt, BreakdownRequest)
+        .join(BreakdownRequest, BreakdownRequest.id == ProviderAttempt.request_id)
+        .filter(ProviderAttempt.provider_id == provider.id)
+        .order_by(ProviderAttempt.offered_at.desc())
+        .all()
+    )
+    return render_template(
+        "provider/requests.html",
+        page_title="Incoming & Assigned Requests — RoadResQ",
+        provider=provider,
+        items=items,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Admin Web Area (Stage 2)
+# ---------------------------------------------------------------------------
+
+
+@web_bp.get("/admin/dashboard")
+@require_role("ADMIN")
+def admin_dashboard():
+    stats = {
+        "total_users": db.session.query(User.id).count(),
+        "pending_providers": db.session.query(ProviderProfile.id)
+        .filter(ProviderProfile.verification_status == "PENDING_VERIFICATION")
+        .count(),
+        "approved_providers": db.session.query(ProviderProfile.id)
+        .filter(ProviderProfile.verification_status == "APPROVED")
+        .count(),
+        "active_categories": db.session.query(ServiceCategory.id)
+        .filter(ServiceCategory.is_active.is_(True))
+        .count(),
+    }
+    return render_template("dashboards/admin.html", page_title="Admin Overview — RoadResQ", stats=stats)
+
+
+@web_bp.route("/admin/verification", methods=["GET", "POST"])
+@require_role("ADMIN")
+def admin_verification():
+    admin = get_current_user()
+    assert admin is not None
+
+    if request.method == "POST":
+        try:
+            decide_provider_verification(
+                admin_user_id=admin.id,
+                provider_id=int(request.form["provider_id"]),
+                decision=request.form.get("decision", ""),
+                note=request.form.get("note"),
+            )
+            flash("Provider verification updated and audit logged.", "success")
+        except (AppError, ValueError) as err:
+            msg = err.message if isinstance(err, AppError) else "Invalid request."
+            flash(msg, "danger")
+        return redirect(url_for("web.admin_verification"))
+
+    providers = db.session.query(ProviderProfile).order_by(ProviderProfile.created_at.desc()).all()
+    return render_template(
+        "admin/verification.html",
+        page_title="Provider Verification — RoadResQ",
+        providers=providers,
+    )
+
+
+@web_bp.route("/admin/categories", methods=["GET", "POST"])
+@require_role("ADMIN")
+def admin_categories():
+    admin = get_current_user()
+    assert admin is not None
+
+    if request.method == "POST":
+        action = request.form.get("action")
+        try:
+            if action == "create":
+                payload = validate_category_payload(request.form.to_dict())
+                create_category(admin_user_id=admin.id, **payload)
+                flash("Category created.", "success")
+            elif action == "toggle_quotation":
+                cat = db.session.get(ServiceCategory, int(request.form["category_id"]))
+                if cat:
+                    update_category(
+                        admin_user_id=admin.id,
+                        category_id=cat.id,
+                        requires_quotation=not cat.requires_quotation,
+                    )
+                    flash(f"Updated quotation rule for {cat.name}.", "success")
+            elif action == "toggle_active":
+                cat = db.session.get(ServiceCategory, int(request.form["category_id"]))
+                if cat:
+                    update_category(
+                        admin_user_id=admin.id,
+                        category_id=cat.id,
+                        is_active=not cat.is_active,
+                    )
+                    flash(f"Updated active state for {cat.name}.", "success")
+        except (AppError, ValueError) as err:
+            msg = err.message if isinstance(err, AppError) else "Invalid request."
+            flash(msg, "danger")
+        return redirect(url_for("web.admin_categories"))
+
+    categories = db.session.query(ServiceCategory).order_by(ServiceCategory.id.asc()).all()
+    return render_template(
+        "admin/categories.html",
+        page_title="Service Categories — RoadResQ",
+        categories=categories,
+    )
+
+
+@web_bp.get("/admin/audit")
+@require_role("ADMIN")
+def admin_audit():
+    logs = db.session.query(AuditLog).order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).limit(100).all()
+    return render_template("admin/audit.html", page_title="Audit Log — RoadResQ", logs=logs)
+
+
+@web_bp.get("/admin/requests")
+@require_role("ADMIN")
+def admin_requests():
+    requests_list = (
+        db.session.query(BreakdownRequest)
+        .order_by(BreakdownRequest.created_at.desc(), BreakdownRequest.id.desc())
+        .limit(100)
+        .all()
+    )
+    return render_template(
+        "admin/requests.html",
+        page_title="Request Monitor — RoadResQ",
+        requests_list=requests_list,
+    )

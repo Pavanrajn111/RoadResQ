@@ -1,0 +1,44 @@
+:root {
+  --rr-navy: #0B1F3A;
+  --rr-amber: #FF9F1C;
+  --rr-bg: #F6F8FB;
+  --rr-text: #1A2332;
+  --rr-muted: #5C6B7A;
+}
+
+body {
+  background-color: var(--rr-bg);
+  color: var(--rr-text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.rr-navbar {
+  background-color: var(--rr-navy);
+}
+
+.rr-btn-primary {
+  background-color: var(--rr-amber);
+  border-color: var(--rr-amber);
+  color: var(--rr-navy);
+  font-weight: 600;
+}
+
+.rr-btn-primary:hover,
+.rr-btn-primary:focus-visible {
+  background-color: #e68d12;
+  border-color: #e68d12;
+  color: var(--rr-navy);
+}
+
+:focus-visible {
+  outline: 3px solid var(--rr-amber);
+  outline-offset: 2px;
+}
+
+.rr-safety-banner {
+  background-color: #FFF4E0;
+  border-left: 4px solid var(--rr-amber);
+  color: var(--rr-navy);
+}

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-3">Provider Business Profile</h1>
+        {% if provider %}
+          <p class="mb-2">
+            <strong>Verification Status:</strong>
+            <span class="badge bg-{{ 'success' if provider.verification_status == 'APPROVED' else 'warning text-dark' if provider.verification_status == 'PENDING_VERIFICATION' else 'danger' }}">
+              {{ provider.verification_status }}
+            </span>
+          </p>
+          {% if provider.verification_note %}
+            <p class="small text-muted">Admin note: {{ provider.verification_note }}</p>
+          {% endif %}
+        {% else %}
+          <div class="alert alert-info">Submit your business details below to enter the admin verification queue.</div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('web.provider_dashboard') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="save_profile" />
+          <div class="mb-3">
+            <label for="business_name" class="form-label">Business Name</label>
+            <input type="text" class="form-control" id="business_name" name="business_name" value="{{ provider.business_name if provider else '' }}" required />
+          </div>
+          <div class="mb-3">
+            <label for="address" class="form-label">Workshop / Base Address</label>
+            <input type="text" class="form-control" id="address" name="address" value="{{ provider.address if provider else '' }}" required />
+          </div>
+          <button type="submit" class="btn rr-btn-primary">Save Profile</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <h2 class="h5 mb-3">Availability &amp; Capacity</h2>
+        {% if provider %}
+          <p>
+            <strong>Availability:</strong> {{ provider.availability_status }}<br />
+            <strong>Active Jobs:</strong> {{ provider.active_job_count }} / {{ provider.max_active_jobs }}
+          </p>
+          {% if provider.verification_status == 'APPROVED' %}
+            <form method="post" action="{{ url_for('web.provider_dashboard') }}" class="d-flex gap-2">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="action" value="toggle_availability" />
+              <button type="submit" name="availability_status" value="AVAILABLE" class="btn btn-success btn-sm">Set Available</button>
+              <button type="submit" name="availability_status" value="OFFLINE" class="btn btn-secondary btn-sm">Set Offline</button>
+            </form>
+          {% else %}
+            <p class="text-muted small mb-0">Availability controls unlock once an administrator approves your account.</p>
+          {% endif %}
+          <hr />
+          <a href="{{ url_for('web.provider_services') }}" class="btn btn-outline-primary btn-sm">Manage Services &amp; PIN Areas</a>
+        {% else %}
+          <p class="text-muted mb-0">Submit your profile first to configure availability and services.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0B1F3A" />
+    <title>{{ page_title | default("RoadResQ") }}</title>
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}" />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+      integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+      crossorigin="anonymous"
+    />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}" />
+  </head>
+  <body>
+    <nav class="navbar navbar-expand-lg navbar-dark rr-navbar" aria-label="Primary navigation">
+      <div class="container">
+        <a class="navbar-brand fw-bold" href="{{ url_for('web.index') }}">RoadResQ</a>
+        <button
+          class="navbar-toggler"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#rrNav"
+          aria-controls="rrNav"
+          aria-expanded="false"
+          aria-label="Toggle navigation"
+        >
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="rrNav">
+          <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+            {% if current_user %}
+              {% if current_user.role == 'CUSTOMER' %}
+                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.customer_dashboard') }}">Dashboard</a></li>
+                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.customer_request_new') }}">Request Help</a></li>
+                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.customer_vehicles') }}">Vehicles</a></li>
+                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.customer_requests') }}">My Requests</a></li>
+              {% elif current_user.role == 'PROVIDER' %}
+                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.provider_dashboard') }}">Dashboard</a></li>
+                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.provider_requests') }}">Requests</a></li>
+                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.provider_services') }}">Services &amp; Areas</a></li>
+              {% elif current_user.role == 'ADMIN' %}
+                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.admin_dashboard') }}">Overview</a></li>
+                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.admin_verification') }}">Verification</a></li>
+                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.admin_categories') }}">Categories</a></li>
+                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.admin_requests') }}">Requests</a></li>
+                <li class="nav-item"><a class="nav-link" href="{{ url_for('web.admin_audit') }}">Audit</a></li>
+              {% endif %}
+            {% endif %}
+            <li class="nav-item"><a class="nav-link" href="{{ url_for('web.help_page') }}">Help</a></li>
+          </ul>
+          <ul class="navbar-nav ms-auto mb-2 mb-lg-0 align-items-lg-center gap-2">
+            {% if current_user %}
+              <li class="nav-item">
+                <span class="navbar-text text-light small">
+                  {{ current_user.name }} ({{ current_user.role }})
+                </span>
+              </li>
+              <li class="nav-item">
+                <form method="post" action="{{ url_for('web.logout') }}" class="d-inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <button type="submit" class="btn btn-outline-light btn-sm">Sign Out</button>
+                </form>
+              </li>
+            {% else %}
+              <li class="nav-item"><a class="nav-link" href="{{ url_for('web.login') }}">Sign In</a></li>
+              <li class="nav-item">
+                <a class="btn rr-btn-primary btn-sm" href="{{ url_for('web.register') }}">Register</a>
+              </li>
+            {% endif %}
+          </ul>
+        </div>
+      </div>
+    </nav>
+
+    <div class="container mt-3">
+      <div class="alert rr-safety-banner mb-3" role="note" aria-label="Safety notice">
+        <strong>Safety Notice:</strong> RoadResQ is <strong>not</strong> an emergency service.
+        In immediate danger or a medical, police, or fire emergency, contact local emergency services.
+        Initial version has no live GPS tracking, no guaranteed ETA, and no online payments.
+        Prices shown are estimates until a quotation is confirmed.
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+    </div>
+
+    <main class="container flex-grow-1 pb-4">
+      {% block content %}
+      <div class="card shadow-sm border-0">
+        <div class="card-body p-4">
+          <h1 class="h3 mb-2">Smart Vehicle Breakdown &amp; Roadside Assistance</h1>
+          <p class="text-muted mb-3">
+            Coordinate breakdown help with admin-verified local service providers for two-wheelers and four-wheelers.
+          </p>
+          <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('web.register') }}" class="btn rr-btn-primary">Get Started / Register</a>
+            <a href="{{ url_for('web.login') }}" class="btn btn-outline-secondary">Sign In</a>
+          </div>
+        </div>
+      </div>
+      {% endblock %}
+    </main>
+
+    <footer class="py-3 border-top bg-white mt-auto">
+      <div class="container text-center text-muted small">
+        RoadResQ — Smart Vehicle Breakdown &amp; Roadside Assistance Management Platform
+      </div>
+    </footer>
+
+    <script
+      src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+      integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+      crossorigin="anonymous"
+    ></script>
+    {% block scripts %}{% endblock %}
+  </body>
+</html>

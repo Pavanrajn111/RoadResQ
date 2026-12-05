@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <h1 class="h5 mb-3">Offered Services &amp; Indicative Estimates</h1>
+        <form method="post" action="{{ url_for('web.provider_services') }}" class="mb-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="add_service" />
+          <div class="mb-2">
+            <label for="category_id" class="form-label">Category</label>
+            <select class="form-select" id="category_id" name="category_id" required>
+              {% for cat in categories %}
+                <option value="{{ cat.id }}">{{ cat.name }}{% if cat.requires_quotation %} (Quotation required){% endif %}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col">
+              <label for="min_rupees" class="form-label">Min Estimate (INR)</label>
+              <input type="number" min="0" step="1" class="form-control" id="min_rupees" name="min_rupees" required />
+            </div>
+            <div class="col">
+              <label for="max_rupees" class="form-label">Max Estimate (INR)</label>
+              <input type="number" min="0" step="1" class="form-control" id="max_rupees" name="max_rupees" required />
+            </div>
+          </div>
+          <button type="submit" class="btn rr-btn-primary btn-sm">Save Service</button>
+        </form>
+
+        {% if services %}
+          <ul class="list-group list-group-flush">
+            {% for s in services %}
+              <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                <span>{{ s.category.name }} — Estimate ₹{{ (s.indicative_min_price / 100)|int }}–₹{{ (s.indicative_max_price / 100)|int }}</span>
+                <form method="post" action="{{ url_for('web.provider_services') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <input type="hidden" name="action" value="remove_service" />
+                  <input type="hidden" name="service_id" value="{{ s.id }}" />
+                  <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+                </form>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-muted small mb-0">No active services configured yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <h2 class="h5 mb-3">PIN-Code Coverage Areas</h2>
+        <form method="post" action="{{ url_for('web.provider_services') }}" class="mb-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="add_area" />
+          <div class="row g-2 mb-2">
+            <div class="col-4">
+              <label for="pin_code" class="form-label">PIN Code</label>
+              <input type="text" maxlength="6" class="form-control" id="pin_code" name="pin_code" placeholder="560038" required />
+            </div>
+            <div class="col-8">
+              <label for="locality" class="form-label">Locality</label>
+              <input type="text" class="form-control" id="locality" name="locality" placeholder="Indiranagar" required />
+            </div>
+          </div>
+          <button type="submit" class="btn rr-btn-primary btn-sm">Add PIN Area</button>
+        </form>
+
+        {% if areas %}
+          <ul class="list-group list-group-flush">
+            {% for a in areas %}
+              <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                <span><strong>{{ a.pin_code }}</strong> — {{ a.locality }}</span>
+                <form method="post" action="{{ url_for('web.provider_services') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <input type="hidden" name="action" value="remove_area" />
+                  <input type="hidden" name="area_id" value="{{ a.id }}" />
+                  <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+                </form>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-muted small mb-0">No PIN areas configured yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{
+  "name": "RoadResQ",
+  "short_name": "RoadResQ",
+  "description": "Smart Vehicle Breakdown and Roadside Assistance Coordination Platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F8FB",
+  "theme_color": "#0B1F3A",
+  "icons": []
+}

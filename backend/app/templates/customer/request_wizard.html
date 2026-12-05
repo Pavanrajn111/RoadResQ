@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card shadow-sm border-0">
+  <div class="card-body p-4">
+    <h1 class="h4 mb-3">Request Roadside Assistance</h1>
+
+    {% if error_message %}
+      <div class="alert alert-danger" role="alert">{{ error_message }}</div>
+    {% endif %}
+
+    {% if not vehicles %}
+      <div class="alert alert-warning">
+        You need at least one saved vehicle before submitting a request.
+        <a href="{{ url_for('web.customer_vehicles') }}" class="alert-link">Add a vehicle</a>.
+      </div>
+    {% else %}
+      <form method="post" action="{{ url_for('web.customer_request_new') }}" enctype="multipart/form-data" id="wizardForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="idempotency_key" value="{{ idempotency_key | default('') }}" />
+
+        <div class="mb-3">
+          <label for="vehicle_id" class="form-label">1. Select Vehicle</label>
+          <select class="form-select" id="vehicle_id" name="vehicle_id" required>
+            {% for v in vehicles %}
+              <option value="{{ v.id }}">{{ v.make }} {{ v.model }} ({{ v.registration_number }})</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label for="category_id" class="form-label">2. Service Category</label>
+            <select class="form-select" id="category_id" name="category_id" required>
+              {% for c in categories %}
+                <option value="{{ c.id }}">{{ c.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label for="pin_code" class="form-label">PIN Code (6 digits)</label>
+            <input type="text" maxlength="6" class="form-control" id="pin_code" name="pin_code" value="{{ form_data.get('pin_code', '') }}" placeholder="560038" required />
+          </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label for="locality" class="form-label">Locality / Area</label>
+            <input type="text" class="form-control" id="locality" name="locality" value="{{ form_data.get('locality', '') }}" placeholder="Indiranagar" required />
+          </div>
+          <div class="col-md-6">
+            <label for="landmark" class="form-label">Nearest Landmark</label>
+            <input type="text" class="form-control" id="landmark" name="landmark" value="{{ form_data.get('landmark', '') }}" placeholder="Near Metro Station" required />
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label for="description" class="form-label">3. Problem Description</label>
+          <textarea class="form-control" id="description" name="description" rows="3" required>{{ form_data.get('description', '') }}</textarea>
+        </div>
+
+        <div class="mb-3">
+          <label for="photo" class="form-label">Optional Photo (JPG/PNG/WEBP, max 5 MB)</label>
+          <input type="file" class="form-control" id="photo" name="photo" accept="image/jpeg,image/png,image/webp" />
+        </div>
+
+        <button type="submit" class="btn rr-btn-primary" id="submitBtn">Confirm &amp; Submit Request</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const form = document.getElementById('wizardForm');
+  if (form) {
+    form.addEventListener('submit', function () {
+      const btn = document.getElementById('submitBtn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Submitting...';
+      }
+    });
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7 col-lg-5">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-3">Create RoadResQ Account</h1>
+
+        {% if error_message %}
+          <div class="alert alert-danger" role="alert">{{ error_message }}</div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('web.register') }}" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+          <div class="mb-3">
+            <label for="name" class="form-label">Full Name</label>
+            <input type="text" class="form-control" id="name" name="name" value="{{ form_data.get('name', '') }}" required />
+            {% if field_errors.get('name') %}
+              <div class="text-danger small mt-1">{{ field_errors['name'][0] }}</div>
+            {% endif %}
+          </div>
+
+          <div class="mb-3">
+            <label for="email" class="form-label">Email Address</label>
+            <input type="email" class="form-control" id="email" name="email" value="{{ form_data.get('email', '') }}" required />
+            {% if field_errors.get('email') %}
+              <div class="text-danger small mt-1">{{ field_errors['email'][0] }}</div>
+            {% endif %}
+          </div>
+
+          <div class="mb-3">
+            <label for="phone" class="form-label">Phone Number</label>
+            <input type="tel" class="form-control" id="phone" name="phone" value="{{ form_data.get('phone', '') }}" required />
+            {% if field_errors.get('phone') %}
+              <div class="text-danger small mt-1">{{ field_errors['phone'][0] }}</div>
+            {% endif %}
+          </div>
+
+          <div class="mb-3">
+            <label for="role" class="form-label">Account Type</label>
+            <select class="form-select" id="role" name="role">
+              <option value="CUSTOMER" {% if form_data.get('role', 'CUSTOMER') == 'CUSTOMER' %}selected{% endif %}>Customer (Vehicle Owner)</option>
+              <option value="PROVIDER" {% if form_data.get('role') == 'PROVIDER' %}selected{% endif %}>Service Provider</option>
+            </select>
+            {% if field_errors.get('role') %}
+              <div class="text-danger small mt-1">{{ field_errors['role'][0] }}</div>
+            {% endif %}
+          </div>
+
+          <div class="mb-3">
+            <label for="password" class="form-label">Password (min 8 characters)</label>
+            <input type="password" class="form-control" id="password" name="password" required />
+            {% if field_errors.get('password') %}
+              <div class="text-danger small mt-1">{{ field_errors['password'][0] }}</div>
+            {% endif %}
+          </div>
+
+          <button type="submit" class="btn rr-btn-primary w-100">Register</button>
+        </form>
+
+        <p class="text-muted small mt-3 mb-0">
+          Already have an account? <a href="{{ url_for('web.login') }}">Sign In</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

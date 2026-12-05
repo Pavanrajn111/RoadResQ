@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="h4 mb-3">Admin Overview</h1>
+<div class="row g-3">
+  <div class="col-sm-6 col-lg-3">
+    <div class="card shadow-sm border-0"><div class="card-body">
+      <div class="text-muted small">Total Users</div>
+      <div class="h3 mb-0">{{ stats.total_users }}</div>
+    </div></div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="card shadow-sm border-0"><div class="card-body">
+      <div class="text-muted small">Pending Providers</div>
+      <div class="h3 mb-0">{{ stats.pending_providers }}</div>
+    </div></div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="card shadow-sm border-0"><div class="card-body">
+      <div class="text-muted small">Approved Providers</div>
+      <div class="h3 mb-0">{{ stats.approved_providers }}</div>
+    </div></div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="card shadow-sm border-0"><div class="card-body">
+      <div class="text-muted small">Active Categories</div>
+      <div class="h3 mb-0">{{ stats.active_categories }}</div>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

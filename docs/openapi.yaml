@@ -1,0 +1,1720 @@
+openapi: 3.0.3
+info:
+  title: RoadResQ API
+  version: 0.3.0
+  description: >
+    Shared REST API for the RoadResQ Web and Android clients.
+    Updated before implementing each endpoint group.
+    Note: RoadResQ is not an emergency service and provides no live GPS,
+    guaranteed ETA, or online payments in v1.
+
+servers:
+  - url: /api/v1
+    description: API v1 base path
+
+paths:
+  /health:
+    get:
+      summary: API health check
+      operationId: getApiHealth
+      tags: [System]
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /auth/register:
+    post:
+      summary: Register a new customer or provider user
+      operationId: registerUser
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: User registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "409":
+          description: Email already registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/login:
+    post:
+      summary: Sign in and receive access and refresh tokens
+      operationId: loginUser
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials or inactive account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Too many login attempts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/refresh:
+    post:
+      summary: Rotate refresh token and issue a new access token
+      operationId: refreshToken
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: Token rotated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid, expired, or reused refresh token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      summary: Revoke refresh session and sign out
+      operationId: logoutUser
+      tags: [Auth]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/me:
+    get:
+      summary: Get the currently authenticated user
+      operationId: getCurrentUser
+      tags: [Auth]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Authenticated user details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSchema"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /categories:
+    get:
+      summary: List active service categories (paginated)
+      operationId: listCategories
+      tags: [Categories]
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Paginated list of active service categories
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryListResponse"
+
+  /providers/register:
+    post:
+      summary: Submit provider business profile for admin verification
+      operationId: registerProviderProfile
+      tags: [Providers]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderProfileRequest"
+      responses:
+        "201":
+          description: Provider profile submitted (PENDING_VERIFICATION)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderProfileSchema"
+        "403":
+          description: Requires PROVIDER role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Provider profile already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /providers/me:
+    get:
+      summary: Get authenticated provider's profile
+      operationId: getMyProviderProfile
+      tags: [Providers]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Provider profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderProfileSchema"
+        "404":
+          description: Provider profile not submitted yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      summary: Update authenticated provider's business details
+      operationId: updateMyProviderProfile
+      tags: [Providers]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderProfileRequest"
+      responses:
+        "200":
+          description: Updated provider profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderProfileSchema"
+
+  /providers/me/availability:
+    put:
+      summary: Set provider availability (AVAILABLE or OFFLINE)
+      operationId: updateProviderAvailability
+      tags: [Providers]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AvailabilityRequest"
+      responses:
+        "200":
+          description: Updated provider profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderProfileSchema"
+        "403":
+          description: Provider not approved or suspended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /providers/me/services:
+    get:
+      summary: List authenticated provider's offered services
+      operationId: listMyProviderServices
+      tags: [Providers]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Provider services list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderServiceListResponse"
+    post:
+      summary: Add or update an offered service with indicative price range (paise)
+      operationId: addProviderService
+      tags: [Providers]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderServiceRequest"
+      responses:
+        "201":
+          description: Provider service saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderServiceSchema"
+        "403":
+          description: Provider must be approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /providers/me/services/{service_id}:
+    delete:
+      summary: Soft-deactivate a provider service
+      operationId: deleteProviderService
+      tags: [Providers]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: service_id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Service deactivated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "404":
+          description: Service not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /providers/me/areas:
+    get:
+      summary: List authenticated provider's PIN-code areas
+      operationId: listMyProviderAreas
+      tags: [Providers]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Provider areas list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderAreaListResponse"
+    post:
+      summary: Add a PIN-code coverage area
+      operationId: addProviderArea
+      tags: [Providers]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderAreaRequest"
+      responses:
+        "201":
+          description: Provider area saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderAreaSchema"
+
+  /providers/me/areas/{area_id}:
+    delete:
+      summary: Soft-deactivate a provider PIN-code area
+      operationId: deleteProviderArea
+      tags: [Providers]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: area_id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Area deactivated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /admin/providers/pending:
+    get:
+      summary: List providers awaiting verification (paginated)
+      operationId: listPendingProviders
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Pending providers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderListResponse"
+        "403":
+          description: Requires ADMIN role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/providers/{provider_id}/decision:
+    post:
+      summary: Approve, reject, or suspend a provider
+      operationId: decideProviderVerification
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: provider_id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderDecisionRequest"
+      responses:
+        "200":
+          description: Provider verification updated and audit logged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderProfileSchema"
+
+  /admin/categories:
+    get:
+      summary: List all service categories including inactive
+      operationId: adminListCategories
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Categories list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryListResponse"
+    post:
+      summary: Create a service category
+      operationId: adminCreateCategory
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryRequest"
+      responses:
+        "201":
+          description: Category created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategorySchema"
+
+  /admin/categories/{category_id}:
+    patch:
+      summary: Update category requires_quotation or is_active flags
+      operationId: adminUpdateCategory
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: category_id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryUpdateRequest"
+      responses:
+        "200":
+          description: Category updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategorySchema"
+
+  /admin/audit:
+    get:
+      summary: List audit log entries (paginated)
+      operationId: adminListAuditLogs
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Audit log entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogListResponse"
+
+  /me:
+    get:
+      summary: Get customer profile details
+      operationId: getMyProfile
+      tags: [Customer]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Profile details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerProfileResponse"
+    put:
+      summary: Update permitted profile fields
+      operationId: updateMyProfile
+      tags: [Customer]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerProfileUpdateRequest"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerProfileResponse"
+
+  /vehicles:
+    get:
+      summary: List signed-in customer's active vehicles (paginated)
+      operationId: listMyVehicles
+      tags: [Vehicles]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema: {type: integer, default: 1}
+        - in: query
+          name: per_page
+          schema: {type: integer, default: 20}
+      responses:
+        "200":
+          description: Paginated vehicles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VehicleListResponse"
+    post:
+      summary: Add a two-wheeler or four-wheeler
+      operationId: createVehicle
+      tags: [Vehicles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleRequest"
+      responses:
+        "201":
+          description: Vehicle created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VehicleSchema"
+
+  /vehicles/{vehicle_id}:
+    get:
+      summary: Get own vehicle by ID
+      operationId: getVehicle
+      tags: [Vehicles]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: vehicle_id
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Vehicle details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VehicleSchema"
+        "404":
+          description: Vehicle not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      summary: Update own vehicle
+      operationId: updateVehicle
+      tags: [Vehicles]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: vehicle_id
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleRequest"
+      responses:
+        "200":
+          description: Updated vehicle
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VehicleSchema"
+    delete:
+      summary: Soft-deactivate own vehicle
+      operationId: deleteVehicle
+      tags: [Vehicles]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: vehicle_id
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Vehicle deactivated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /requests:
+    get:
+      summary: List signed-in customer's breakdown requests (paginated)
+      operationId: listMyRequests
+      tags: [Requests]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema: {type: integer, default: 1}
+        - in: query
+          name: per_page
+          schema: {type: integer, default: 20}
+      responses:
+        "200":
+          description: Paginated requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BreakdownRequestListResponse"
+    post:
+      summary: Create a breakdown request (supports Idempotency-Key and optional photo)
+      operationId: createBreakdownRequest
+      tags: [Requests]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BreakdownRequestCreate"
+      responses:
+        "201":
+          description: Breakdown request created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BreakdownRequestSchema"
+        "409":
+          description: Idempotency key reused with a different payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /requests/{request_id}:
+    get:
+      summary: Get breakdown request details (owner, assigned provider, or admin)
+      operationId: getBreakdownRequest
+      tags: [Requests]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: request_id
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Request details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BreakdownRequestSchema"
+        "404":
+          description: Request not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /requests/{request_id}/photo:
+    get:
+      summary: Download breakdown photo (owner, assigned provider, or admin only)
+      operationId: getBreakdownRequestPhoto
+      tags: [Requests]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: request_id
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Image binary
+        "404":
+          description: Request or photo not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /requests/{request_id}/matches:
+    get:
+      summary: List eligible matching providers for a pending breakdown request
+      operationId: getMatchingProviders
+      tags: [Matching]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: request_id
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Matching providers with explainable reasons and estimates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchListResponse"
+        "404":
+          description: Request not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /requests/{request_id}/select-provider:
+    post:
+      summary: Select an eligible provider for a pending request (supports Idempotency-Key)
+      operationId: selectProvider
+      tags: [Requests]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: request_id
+          required: true
+          schema: {type: integer}
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SelectProviderRequest"
+      responses:
+        "201":
+          description: Provider attempt offered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderAttemptSchema"
+        "409":
+          description: Provider ineligible, already attempted, or offer already pending
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /provider/requests:
+    get:
+      summary: List provider's offered and assigned requests (paginated)
+      operationId: listProviderRequests
+      tags: [Provider Actions]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema: {type: integer, default: 1}
+        - in: query
+          name: per_page
+          schema: {type: integer, default: 20}
+      responses:
+        "200":
+          description: Provider requests with attempt status and time remaining
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderRequestListResponse"
+
+  /provider/requests/{request_id}/accept:
+    post:
+      summary: Atomically accept a pending offered request
+      operationId: acceptProviderRequest
+      tags: [Provider Actions]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: request_id
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Request accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BreakdownRequestSchema"
+        "409":
+          description: Already handled, expired, or provider at capacity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /provider/requests/{request_id}/reject:
+    post:
+      summary: Reject an offered request with a reason (request stays PENDING)
+      operationId: rejectProviderRequest
+      tags: [Provider Actions]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: request_id
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectRequestBody"
+      responses:
+        "200":
+          description: Attempt marked REJECTED; request remains PENDING
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderAttemptSchema"
+
+  /provider/requests/{request_id}/quotation:
+    post:
+      summary: Submit or revise a quotation (creates a new versioned row)
+      operationId: submitQuotation
+      tags: [Quotations]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: request_id
+          required: true
+          schema: {type: integer}
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuotationCreateRequest"
+      responses:
+        "201":
+          description: Quotation proposed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationSchema"
+
+  /requests/{request_id}/quotations:
+    get:
+      summary: List quotation history for a request
+      operationId: listQuotations
+      tags: [Quotations]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: request_id
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Quotations list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationListResponse"
+
+  /requests/{request_id}/quotation/decision:
+    post:
+      summary: Customer accepts or declines the latest proposed quotation
+      operationId: decideQuotation
+      tags: [Quotations]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: request_id
+          required: true
+          schema: {type: integer}
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuotationDecisionRequest"
+      responses:
+        "200":
+          description: Quotation decision recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotationSchema"
+
+  /provider/requests/{request_id}/status:
+    post:
+      summary: Transition request status via central StatusMachine
+      operationId: updateRequestStatus
+      tags: [Requests]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: request_id
+          required: true
+          schema: {type: integer}
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusUpdateRequest"
+      responses:
+        "200":
+          description: Status updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BreakdownRequestSchema"
+        "409":
+          description: Illegal status transition or missing required quotation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /requests/{request_id}/cancel:
+    post:
+      summary: Cancel a breakdown request according to policy
+      operationId: cancelRequest
+      tags: [Requests]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: request_id
+          required: true
+          schema: {type: integer}
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema: {type: string}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelRequest"
+      responses:
+        "200":
+          description: Request cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BreakdownRequestSchema"
+        "409":
+          description: Cancellation blocked in current state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /requests/{request_id}/history:
+    get:
+      summary: Get timestamped status history for a request
+      operationId: getRequestHistory
+      tags: [Requests]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: request_id
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Status history rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusHistoryListResponse"
+
+  /requests/{request_id}/summary:
+    get:
+      summary: Get completed-service summary
+      operationId: getServiceSummary
+      tags: [Requests]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: request_id
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Completed service summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceSummaryResponse"
+
+  /requests/{request_id}/review:
+    post:
+      summary: Submit one customer review after request is COMPLETED
+      operationId: submitReview
+      tags: [Reviews]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: request_id
+          required: true
+          schema: {type: integer}
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewCreateRequest"
+      responses:
+        "201":
+          description: Review submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewSchema"
+
+  /admin/dashboard:
+    get:
+      summary: Get admin dashboard statistics derived from stored records
+      operationId: getAdminDashboard
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Admin dashboard counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDashboardResponse"
+
+  /admin/requests:
+    get:
+      summary: List all breakdown requests for admin monitoring (paginated)
+      operationId: adminListRequests
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema: {type: integer, default: 1}
+        - in: query
+          name: per_page
+          schema: {type: integer, default: 20}
+      responses:
+        "200":
+          description: Paginated requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BreakdownRequestListResponse"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, service, version]
+      properties:
+        status: {type: string, example: ok}
+        service: {type: string, example: roadresq-api}
+        version: {type: string, example: v1}
+
+    MessageResponse:
+      type: object
+      required: [message]
+      properties:
+        message: {type: string}
+
+    PaginationMeta:
+      type: object
+      required: [page, per_page, total, pages]
+      properties:
+        page: {type: integer, example: 1}
+        per_page: {type: integer, example: 20}
+        total: {type: integer, example: 5}
+        pages: {type: integer, example: 1}
+
+    RegisterRequest:
+      type: object
+      required: [name, email, phone, password]
+      properties:
+        name: {type: string, example: Asha Rao}
+        email: {type: string, format: email, example: asha@example.com}
+        phone: {type: string, example: "9876543210"}
+        password: {type: string, format: password}
+        role: {type: string, enum: [CUSTOMER, PROVIDER], default: CUSTOMER}
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: {type: string, format: email}
+        password: {type: string, format: password}
+
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: {type: string}
+
+    UserSchema:
+      type: object
+      required: [id, name, email, phone, role, account_status, created_at]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        email: {type: string}
+        phone: {type: string}
+        role: {type: string, enum: [CUSTOMER, PROVIDER, ADMIN]}
+        account_status: {type: string, enum: [ACTIVE, SUSPENDED, DEACTIVATED]}
+        created_at: {type: string, format: date-time}
+
+    AuthResponse:
+      type: object
+      required: [access_token, refresh_token, token_type, expires_in, user]
+      properties:
+        access_token: {type: string}
+        refresh_token: {type: string}
+        token_type: {type: string, example: Bearer}
+        expires_in: {type: integer, example: 900}
+        user:
+          $ref: "#/components/schemas/UserSchema"
+
+    CategorySchema:
+      type: object
+      required: [id, name, description, requires_quotation, is_active]
+      properties:
+        id: {type: integer}
+        name: {type: string, example: Towing}
+        description: {type: string}
+        requires_quotation: {type: boolean, example: true}
+        is_active: {type: boolean, example: true}
+
+    CategoryRequest:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        description: {type: string}
+        requires_quotation: {type: boolean, default: false}
+
+    CategoryUpdateRequest:
+      type: object
+      properties:
+        description: {type: string}
+        requires_quotation: {type: boolean}
+        is_active: {type: boolean}
+
+    CategoryListResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategorySchema"
+        pagination:
+          $ref: "#/components/schemas/PaginationMeta"
+
+    ProviderProfileRequest:
+      type: object
+      required: [business_name, address]
+      properties:
+        business_name: {type: string, example: Indiranagar Auto Aid}
+        address: {type: string, example: "100 Feet Road, Indiranagar, Bengaluru"}
+
+    ProviderProfileSchema:
+      type: object
+      required: [id, user_id, business_name, address, verification_status, availability_status, active_job_count, max_active_jobs]
+      properties:
+        id: {type: integer}
+        user_id: {type: integer}
+        business_name: {type: string}
+        address: {type: string}
+        verification_status: {type: string, enum: [PENDING_VERIFICATION, APPROVED, REJECTED, SUSPENDED]}
+        availability_status: {type: string, enum: [AVAILABLE, OFFLINE, BUSY]}
+        active_job_count: {type: integer}
+        max_active_jobs: {type: integer}
+        rating_avg: {type: number, nullable: true}
+        rating_count: {type: integer}
+
+    ProviderListResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProviderProfileSchema"
+        pagination:
+          $ref: "#/components/schemas/PaginationMeta"
+
+    AvailabilityRequest:
+      type: object
+      required: [availability_status]
+      properties:
+        availability_status: {type: string, enum: [AVAILABLE, OFFLINE]}
+
+    ProviderServiceRequest:
+      type: object
+      required: [category_id, indicative_min_price, indicative_max_price]
+      properties:
+        category_id: {type: integer}
+        indicative_min_price: {type: integer, description: Amount in integer paise}
+        indicative_max_price: {type: integer, description: Amount in integer paise}
+
+    ProviderServiceSchema:
+      type: object
+      required: [id, provider_id, category_id, indicative_min_price, indicative_max_price, is_active]
+      properties:
+        id: {type: integer}
+        provider_id: {type: integer}
+        category_id: {type: integer}
+        category_name: {type: string}
+        indicative_min_price: {type: integer}
+        indicative_max_price: {type: integer}
+        is_active: {type: boolean}
+
+    ProviderServiceListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProviderServiceSchema"
+
+    ProviderAreaRequest:
+      type: object
+      required: [pin_code, locality]
+      properties:
+        pin_code: {type: string, example: "560038"}
+        locality: {type: string, example: Indiranagar}
+
+    ProviderAreaSchema:
+      type: object
+      required: [id, provider_id, pin_code, locality, is_active]
+      properties:
+        id: {type: integer}
+        provider_id: {type: integer}
+        pin_code: {type: string}
+        locality: {type: string}
+        is_active: {type: boolean}
+
+    ProviderAreaListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProviderAreaSchema"
+
+    ProviderDecisionRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision: {type: string, enum: [APPROVE, REJECT, SUSPEND]}
+        note: {type: string}
+
+    AuditLogSchema:
+      type: object
+      required: [id, actor_user_id, action, entity_type, created_at]
+      properties:
+        id: {type: integer}
+        actor_user_id: {type: integer}
+        action: {type: string}
+        entity_type: {type: string}
+        entity_id: {type: integer, nullable: true}
+        metadata: {type: object}
+        created_at: {type: string, format: date-time}
+
+    AuditLogListResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLogSchema"
+        pagination:
+          $ref: "#/components/schemas/PaginationMeta"
+
+    CustomerProfileResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: "#/components/schemas/UserSchema"
+        preferred_area:
+          type: string
+          nullable: true
+
+    CustomerProfileUpdateRequest:
+      type: object
+      properties:
+        name: {type: string}
+        phone: {type: string}
+        preferred_area: {type: string}
+
+    VehicleRequest:
+      type: object
+      required: [vehicle_type, make, model, registration_number]
+      properties:
+        vehicle_type: {type: string, enum: [TWO_WHEELER, FOUR_WHEELER]}
+        make: {type: string, example: Honda}
+        model: {type: string, example: Activa 6G}
+        registration_number: {type: string, example: KA01AB1234}
+
+    VehicleSchema:
+      type: object
+      required: [id, customer_id, vehicle_type, make, model, registration_number, is_active]
+      properties:
+        id: {type: integer}
+        customer_id: {type: integer}
+        vehicle_type: {type: string, enum: [TWO_WHEELER, FOUR_WHEELER]}
+        make: {type: string}
+        model: {type: string}
+        registration_number: {type: string}
+        is_active: {type: boolean}
+
+    VehicleListResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/VehicleSchema"
+        pagination:
+          $ref: "#/components/schemas/PaginationMeta"
+
+    BreakdownRequestCreate:
+      type: object
+      required: [vehicle_id, category_id, pin_code, locality, landmark, description]
+      properties:
+        vehicle_id: {type: integer}
+        category_id: {type: integer}
+        pin_code: {type: string, example: "560038"}
+        locality: {type: string, example: Indiranagar}
+        landmark: {type: string, example: Near Metro Station}
+        description: {type: string, example: Rear tyre puncture}
+
+    BreakdownRequestSchema:
+      type: object
+      required: [id, reference_number, customer_id, vehicle_id, category_id, pin_code, locality, landmark, description, status, created_at]
+      properties:
+        id: {type: integer}
+        reference_number: {type: string, example: RRQ-20261205-A1B2C3}
+        customer_id: {type: integer}
+        vehicle_id: {type: integer}
+        category_id: {type: integer}
+        pin_code: {type: string}
+        locality: {type: string}
+        landmark: {type: string}
+        description: {type: string}
+        has_photo: {type: boolean}
+        assigned_provider_id: {type: integer, nullable: true}
+        status: {type: string, enum: [PENDING, ACCEPTED, ON_THE_WAY, WORK_STARTED, COMPLETED, CANCELLED]}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+
+    BreakdownRequestListResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BreakdownRequestSchema"
+        pagination:
+          $ref: "#/components/schemas/PaginationMeta"
+
+    MatchedProviderSchema:
+      type: object
+      required: [provider_id, business_name, indicative_min_price, indicative_max_price, is_estimate, why_matches]
+      properties:
+        provider_id: {type: integer}
+        business_name: {type: string}
+        indicative_min_price: {type: integer}
+        indicative_max_price: {type: integer}
+        is_estimate: {type: boolean, example: true}
+        rating_avg: {type: number, nullable: true}
+        rating_count: {type: integer}
+        why_matches: {type: string}
+
+    MatchListResponse:
+      type: object
+      required: [items, message]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MatchedProviderSchema"
+        message: {type: string}
+
+    SelectProviderRequest:
+      type: object
+      required: [provider_id]
+      properties:
+        provider_id: {type: integer}
+
+    RejectRequestBody:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, example: Currently occupied with another breakdown}
+
+    ProviderAttemptSchema:
+      type: object
+      required: [id, request_id, provider_id, outcome, offered_at, expires_at]
+      properties:
+        id: {type: integer}
+        request_id: {type: integer}
+        provider_id: {type: integer}
+        outcome: {type: string, enum: [OFFERED, ACCEPTED, REJECTED, NO_RESPONSE, CANCELLED]}
+        offered_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time}
+        responded_at: {type: string, format: date-time, nullable: true}
+        rejection_reason: {type: string, nullable: true}
+        seconds_remaining: {type: integer}
+
+    ProviderRequestItemSchema:
+      type: object
+      required: [request, attempt]
+      properties:
+        request:
+          $ref: "#/components/schemas/BreakdownRequestSchema"
+        attempt:
+          $ref: "#/components/schemas/ProviderAttemptSchema"
+
+    ProviderRequestListResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProviderRequestItemSchema"
+        pagination:
+          $ref: "#/components/schemas/PaginationMeta"
+
+    QuotationCreateRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount: {type: integer, description: Quotation amount in integer paise, example: 85000}
+        notes: {type: string, example: Includes tow truck base charge}
+
+    QuotationDecisionRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision: {type: string, enum: [ACCEPT, DECLINE]}
+
+    QuotationSchema:
+      type: object
+      required: [id, request_id, provider_id, version, amount, currency, status, created_at]
+      properties:
+        id: {type: integer}
+        request_id: {type: integer}
+        provider_id: {type: integer}
+        version: {type: integer}
+        amount: {type: integer}
+        currency: {type: string, example: INR}
+        notes: {type: string, nullable: true}
+        status: {type: string, enum: [PROPOSED, ACCEPTED, DECLINED, SUPERSEDED]}
+        created_at: {type: string, format: date-time}
+        decided_at: {type: string, format: date-time, nullable: true}
+
+    QuotationListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuotationSchema"
+
+    StatusUpdateRequest:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [ON_THE_WAY, WORK_STARTED, COMPLETED]}
+        note: {type: string}
+
+    CancelRequest:
+      type: object
+      properties:
+        note: {type: string}
+
+    StatusHistorySchema:
+      type: object
+      required: [id, request_id, new_status, actor_user_id, created_at]
+      properties:
+        id: {type: integer}
+        request_id: {type: integer}
+        old_status: {type: string, nullable: true}
+        new_status: {type: string}
+        actor_user_id: {type: integer}
+        note: {type: string, nullable: true}
+        created_at: {type: string, format: date-time}
+
+    StatusHistoryListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatusHistorySchema"
+
+    ReviewCreateRequest:
+      type: object
+      required: [rating]
+      properties:
+        rating: {type: integer, minimum: 1, maximum: 5}
+        comment: {type: string}
+
+    ReviewSchema:
+      type: object
+      required: [id, request_id, customer_id, provider_id, rating, created_at]
+      properties:
+        id: {type: integer}
+        request_id: {type: integer}
+        customer_id: {type: integer}
+        provider_id: {type: integer}
+        rating: {type: integer}
+        comment: {type: string, nullable: true}
+        created_at: {type: string, format: date-time}
+
+    ServiceSummaryResponse:
+      type: object
+      required: [request, history]
+      properties:
+        request:
+          $ref: "#/components/schemas/BreakdownRequestSchema"
+        accepted_quotation:
+          $ref: "#/components/schemas/QuotationSchema"
+          nullable: true
+        review:
+          $ref: "#/components/schemas/ReviewSchema"
+          nullable: true
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatusHistorySchema"
+
+    AdminDashboardResponse:
+      type: object
+      required: [total_users, pending_providers, approved_providers, total_requests, active_requests, completed_requests]
+      properties:
+        total_users: {type: integer}
+        pending_providers: {type: integer}
+        approved_providers: {type: integer}
+        total_requests: {type: integer}
+        active_requests: {type: integer}
+        completed_requests: {type: integer}
+
+    ErrorDetail:
+      type: object
+      required: [code, message, fields]
+      properties:
+        code: {type: string, example: VALIDATION_ERROR}
+        message: {type: string, example: Human-readable explanation}
+        fields:
+          type: object
+          nullable: true
+          additionalProperties: true
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
