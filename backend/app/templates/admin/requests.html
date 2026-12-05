@@ -1,10 +1,32 @@
 {% extends "base.html" %}
+{% from "components/_macros.html" import empty_state, page_header, status_chip %}
+
 {% block content %}
-<div class="card shadow-sm border-0">
-  <div class="card-body p-4">
-    <h1 class="h4 mb-3">Admin Request Monitor</h1>
-    {% if requests_list %}
-      <div class="table-responsive">
+  {{ page_header("Admin Request Monitor", "Search breakdown requests by reference, PIN, or locality, or export CSV.", url_for('web.admin_requests_csv', q=q, status=status_filter), "Export CSV", "bi-download") }}
+
+  <form method="get" class="card mb-4">
+    <div class="card-body row g-2 align-items-end">
+      <div class="col-md-5">
+        <label for="q" class="form-label small fw-semibold">Search Reference, PIN, or Locality</label>
+        <input type="search" id="q" name="q" value="{{ q }}" class="form-control" placeholder="e.g. RRQ- or 560038" />
+      </div>
+      <div class="col-md-4">
+        <label for="status" class="form-label small fw-semibold">Status</label>
+        <select id="status" name="status" class="form-select">
+          {% for st in ['ALL', 'PENDING', 'ACCEPTED', 'ON_THE_WAY', 'WORK_STARTED', 'COMPLETED', 'CANCELLED'] %}
+            <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <button type="submit" class="btn rr-btn-primary w-100">Filter</button>
+      </div>
+    </div>
+  </form>
+
+  {% if requests_list %}
+    <div class="card">
+      <div class="table-responsive d-none d-md-block">
         <table class="table table-sm align-middle mb-0">
           <thead><tr><th>Reference</th><th>PIN</th><th>Locality</th><th>Status</th><th>Provider ID</th><th>Created (IST)</th></tr></thead>
           <tbody>
@@ -13,7 +35,7 @@
                 <td><code>{{ r.reference_number }}</code></td>
                 <td>{{ r.pin_code }}</td>
                 <td>{{ r.locality }}</td>
-                <td><span class="badge rr-status-badge bg-{{ 'success' if r.status == 'COMPLETED' else 'danger' if r.status == 'CANCELLED' else 'primary' if r.status in ['ACCEPTED', 'ON_THE_WAY', 'WORK_STARTED'] else 'secondary' }}">{{ '✓' if r.status == 'COMPLETED' else '✕' if r.status == 'CANCELLED' else '▶' if r.status in ['ACCEPTED', 'ON_THE_WAY', 'WORK_STARTED'] else '⏳' }} {{ r.status }}</span></td>
+                <td>{{ status_chip(r.status) }}</td>
                 <td>{{ r.assigned_provider_id or "—" }}</td>
                 <td class="small">{{ r.created_at | ist }}</td>
               </tr>
@@ -21,9 +43,19 @@
           </tbody>
         </table>
       </div>
-    {% else %}
-      <p class="text-muted mb-0">No breakdown requests in the system yet.</p>
-    {% endif %}
-  </div>
-</div>
+      <div class="d-md-none p-3 d-grid gap-2">
+        {% for r in requests_list %}
+          <div class="border rounded p-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <code>{{ r.reference_number }}</code>
+              {{ status_chip(r.status) }}
+            </div>
+            <div class="small text-muted">{{ r.locality }} ({{ r.pin_code }}) · {{ r.created_at | ist }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% else %}
+    {{ empty_state("No Requests Found", "No breakdown requests match the selected filters.", "bi-list-check") }}
+  {% endif %}
 {% endblock %}

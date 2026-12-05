@@ -1,30 +1,26 @@
 {% extends "base.html" %}
+{% from "components/_macros.html" import page_header, stat_tile %}
+
 {% block content %}
-<h1 class="h4 mb-3">Admin Overview</h1>
-<div class="row g-3">
-  <div class="col-sm-6 col-lg-3">
-    <div class="card shadow-sm border-0"><div class="card-body">
-      <div class="text-muted small">Total Users</div>
-      <div class="h3 mb-0">{{ stats.total_users }}</div>
-    </div></div>
+  {{ page_header("Admin Overview", "Platform statistics derived from stored database records.", url_for('web.admin_verification'), "Verification Queue", "bi-shield-check") }}
+
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-4">{{ stat_tile("Total Users", stats.total_users, "bi-people", "info") }}</div>
+    <div class="col-sm-6 col-lg-4">{{ stat_tile("Pending Providers", stats.pending_providers, "bi-shield-exclamation", "warning") }}</div>
+    <div class="col-sm-6 col-lg-4">{{ stat_tile("Approved Providers", stats.approved_providers, "bi-shield-check", "success") }}</div>
+    <div class="col-sm-6 col-lg-4">{{ stat_tile("Active Requests", stats.active_requests, "bi-tools", "info") }}</div>
+    <div class="col-sm-6 col-lg-4">{{ stat_tile("Completed Requests", stats.completed_requests, "bi-patch-check-fill", "success") }}</div>
+    <div class="col-sm-6 col-lg-4">{{ stat_tile("Active Categories", stats.active_categories, "bi-tags", "neutral") }}</div>
   </div>
-  <div class="col-sm-6 col-lg-3">
-    <div class="card shadow-sm border-0"><div class="card-body">
-      <div class="text-muted small">Pending Providers</div>
-      <div class="h3 mb-0">{{ stats.pending_providers }}</div>
-    </div></div>
+
+  <div class="card">
+    <div class="card-body d-flex flex-wrap gap-2">
+      <a href="{{ url_for('web.admin_verification') }}" class="btn rr-btn-primary btn-sm">Review Verification Queue</a>
+      <a href="{{ url_for('web.admin_users') }}" class="btn btn-outline-primary btn-sm">Manage Users</a>
+      <a href="{{ url_for('web.admin_providers') }}" class="btn btn-outline-primary btn-sm">Manage Providers</a>
+      <a href="{{ url_for('web.admin_requests') }}" class="btn btn-outline-primary btn-sm">Monitor Requests</a>
+      <a href="{{ url_for('web.admin_categories') }}" class="btn btn-outline-secondary btn-sm">Manage Categories</a>
+      <a href="{{ url_for('web.admin_audit') }}" class="btn btn-outline-secondary btn-sm">Audit Log</a>
+    </div>
   </div>
-  <div class="col-sm-6 col-lg-3">
-    <div class="card shadow-sm border-0"><div class="card-body">
-      <div class="text-muted small">Approved Providers</div>
-      <div class="h3 mb-0">{{ stats.approved_providers }}</div>
-    </div></div>
-  </div>
-  <div class="col-sm-6 col-lg-3">
-    <div class="card shadow-sm border-0"><div class="card-body">
-      <div class="text-muted small">Active Categories</div>
-      <div class="h3 mb-0">{{ stats.active_categories }}</div>
-    </div></div>
-  </div>
-</div>
 {% endblock %}

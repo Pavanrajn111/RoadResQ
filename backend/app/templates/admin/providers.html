@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "components/_macros.html" import empty_state, page_header, status_chip %}
+
+{% block content %}
+  {{ page_header("Provider Management", "View all registered providers, capacity, and verification status.") }}
+
+  <form method="get" class="card mb-4">
+    <div class="card-body row g-2 align-items-end">
+      <div class="col-md-5">
+        <label for="q" class="form-label small fw-semibold">Search Business Name</label>
+        <input type="search" id="q" name="q" value="{{ q }}" class="form-control" placeholder="Workshop name..." />
+      </div>
+      <div class="col-md-4">
+        <label for="status" class="form-label small fw-semibold">Verification Status</label>
+        <select id="status" name="status" class="form-select">
+          {% for st in ['ALL', 'PENDING_VERIFICATION', 'APPROVED', 'REJECTED', 'SUSPENDED'] %}
+            <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <button type="submit" class="btn rr-btn-primary w-100">Filter</button>
+      </div>
+    </div>
+  </form>
+
+  {% if providers %}
+    <div class="row g-3">
+      {% for p in providers %}
+        <div class="col-md-6">
+          <div class="card h-100">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                  <h2 class="h6 fw-bold mb-1">{{ p.business_name }}</h2>
+                  <div class="small text-muted">{{ p.address }}</div>
+                </div>
+                {{ status_chip(p.verification_status) }}
+              </div>
+              <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+                {{ status_chip(p.availability_status) }}
+                <span class="small text-muted">Active Jobs: {{ p.active_job_count }} / {{ p.max_active_jobs }}</span>
+              </div>
+              <a href="{{ url_for('web.admin_verification', status='ALL', q=p.business_name) }}" class="btn btn-outline-primary btn-sm">Review / Manage</a>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    {{ empty_state("No Providers Found", "No provider profiles match the filter.", "bi-shop") }}
+  {% endif %}
+{% endblock %}

@@ -1,12 +1,26 @@
 {% extends "base.html" %}
+{% from "components/_macros.html" import empty_state, page_header %}
+
 {% block content %}
-<div class="card shadow-sm border-0">
-  <div class="card-body p-4">
-    <h1 class="h4 mb-3">Audit Log (Latest 100, IST)</h1>
-    {% if logs %}
+  {{ page_header("Audit Log", "Immutable trail of administrative actions and critical platform events (IST).") }}
+
+  <form method="get" class="card mb-4">
+    <div class="card-body row g-2 align-items-end">
+      <div class="col-md-8">
+        <label for="action" class="form-label small fw-semibold">Filter by Action</label>
+        <input type="search" id="action" name="action" value="{{ action_q }}" class="form-control" placeholder="e.g. PROVIDER_APPROVE, USER_SUSPEND..." />
+      </div>
+      <div class="col-md-4">
+        <button type="submit" class="btn rr-btn-primary w-100">Filter</button>
+      </div>
+    </div>
+  </form>
+
+  {% if logs %}
+    <div class="card">
       <div class="table-responsive">
         <table class="table table-sm align-middle mb-0">
-          <thead><tr><th>Time (IST)</th><th>Actor User</th><th>Action</th><th>Entity</th><th>Metadata</th></tr></thead>
+          <thead><tr><th>Time (IST)</th><th>Actor</th><th>Action</th><th>Entity</th><th>Metadata</th></tr></thead>
           <tbody>
             {% for l in logs %}
               <tr>
@@ -20,9 +34,8 @@
           </tbody>
         </table>
       </div>
-    {% else %}
-      <p class="text-muted mb-0">No audit entries recorded yet.</p>
-    {% endif %}
-  </div>
-</div>
+    </div>
+  {% else %}
+    {{ empty_state("No Audit Entries", "No audit records match the filter.", "bi-journal-text") }}
+  {% endif %}
 {% endblock %}

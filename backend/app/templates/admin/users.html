@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "components/_macros.html" import empty_state, page_header, status_chip %}
+
+{% block content %}
+  {{ page_header("User Management", "Search accounts, filter by role, and suspend or reactivate non-admin users.") }}
+
+  <form method="get" class="card mb-4">
+    <div class="card-body row g-2 align-items-end">
+      <div class="col-md-5">
+        <label for="q" class="form-label small fw-semibold">Search Name or Email</label>
+        <input type="search" id="q" name="q" value="{{ q }}" class="form-control" placeholder="Name or email..." />
+      </div>
+      <div class="col-md-4">
+        <label for="role" class="form-label small fw-semibold">Role</label>
+        <select id="role" name="role" class="form-select">
+          {% for r in ['ALL', 'CUSTOMER', 'PROVIDER', 'ADMIN'] %}
+            <option value="{{ r }}" {% if role_filter == r %}selected{% endif %}>{{ r }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <button type="submit" class="btn rr-btn-primary w-100">Filter</button>
+      </div>
+    </div>
+  </form>
+
+  {% if users_list %}
+    <div class="card">
+      <div class="table-responsive d-none d-md-block">
+        <table class="table align-middle mb-0">
+          <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for u in users_list %}
+              <tr>
+                <td>#{{ u.id }}</td>
+                <td>{{ u.name }}</td>
+                <td><code>{{ u.email }}</code></td>
+                <td>{{ u.role }}</td>
+                <td>{{ status_chip(u.account_status) }}</td>
+                <td>
+                  {% if u.id != current_user.id %}
+                    <form method="post" action="{{ url_for('web.admin_users') }}" data-confirm="Change account status for {{ u.email }}?">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                      <input type="hidden" name="user_id" value="{{ u.id }}" />
+                      {% if u.account_status == 'ACTIVE' %}
+                        <button type="submit" name="action" value="suspend" class="btn btn-outline-danger btn-sm">Suspend</button>
+                      {% else %}
+                        <button type="submit" name="action" value="activate" class="btn btn-outline-success btn-sm">Reactivate</button>
+                      {% endif %}
+                    </form>
+                  {% else %}
+                    <span class="small text-muted">Current Admin</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {# Mobile Card View #}
+      <div class="d-md-none p-3 d-grid gap-2">
+        {% for u in users_list %}
+          <div class="border rounded p-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong>{{ u.name }}</strong>
+              {{ status_chip(u.account_status) }}
+            </div>
+            <div class="small text-muted mb-2">{{ u.email }} · {{ u.role }}</div>
+            {% if u.id != current_user.id %}
+              <form method="post" action="{{ url_for('web.admin_users') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="hidden" name="user_id" value="{{ u.id }}" />
+                <button type="submit" name="action" value="{{ 'suspend' if u.account_status == 'ACTIVE' else 'activate' }}" class="btn btn-outline-secondary btn-sm">
+                  {{ 'Suspend' if u.account_status == 'ACTIVE' else 'Reactivate' }}
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% else %}
+    {{ empty_state("No Users Found", "No users match the search criteria.", "bi-people") }}
+  {% endif %}
+{% endblock %}

@@ -1,64 +1,64 @@
 {% extends "base.html" %}
-{% block content %}
-<div class="card shadow-sm border-0 mb-3">
-  <div class="card-body p-4">
-    <h1 class="h4 mb-3">Service Categories</h1>
-    <form method="post" action="{{ url_for('web.admin_categories') }}" class="row g-2 align-items-end">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-      <input type="hidden" name="action" value="create" />
-      <div class="col-md-3">
-        <label for="name" class="form-label">Name</label>
-        <input type="text" class="form-control" id="name" name="name" required />
-      </div>
-      <div class="col-md-5">
-        <label for="description" class="form-label">Description</label>
-        <input type="text" class="form-control" id="description" name="description" />
-      </div>
-      <div class="col-md-2 form-check ms-2">
-        <input type="checkbox" class="form-check-input" id="requires_quotation" name="requires_quotation" value="true" />
-        <label class="form-check-label" for="requires_quotation">Requires Quotation</label>
-      </div>
-      <div class="col-md-auto">
-        <button type="submit" class="btn rr-btn-primary btn-sm">Add Category</button>
-      </div>
-    </form>
-  </div>
-</div>
+{% from "components/_macros.html" import page_header, status_chip %}
 
-<div class="card shadow-sm border-0">
-  <div class="card-body p-4">
-    {% if categories %}
-      <div class="table-responsive">
-        <table class="table align-middle mb-0">
-          <thead><tr><th>Name</th><th>Quotation Required</th><th>Active</th><th>Actions</th></tr></thead>
-          <tbody>
-            {% for c in categories %}
-              <tr>
-                <td>{{ c.name }}</td>
-                <td>{{ "Yes" if c.requires_quotation else "No" }}</td>
-                <td>{{ "Active" if c.is_active else "Inactive" }}</td>
-                <td class="d-flex gap-2">
+{% block content %}
+  {{ page_header("Service Categories", "Configure active categories and quotation requirements.") }}
+
+  <div class="card mb-4">
+    <div class="card-body p-4">
+      <h2 class="h6 fw-bold mb-3">Add Service Category</h2>
+      <form method="post" action="{{ url_for('web.admin_categories') }}" class="row g-2 align-items-end">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="create" />
+        <div class="col-md-3">
+          <label for="name" class="form-label small fw-semibold">Name</label>
+          <input type="text" class="form-control" id="name" name="name" required />
+        </div>
+        <div class="col-md-5">
+          <label for="description" class="form-label small fw-semibold">Description</label>
+          <input type="text" class="form-control" id="description" name="description" />
+        </div>
+        <div class="col-md-2 form-check ms-2">
+          <input type="checkbox" class="form-check-input" id="requires_quotation" name="requires_quotation" value="true" />
+          <label class="form-check-label small" for="requires_quotation">Requires Quotation</label>
+        </div>
+        <div class="col-md-auto">
+          <button type="submit" class="btn rr-btn-primary btn-sm">Add Category</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead><tr><th>Name</th><th>Quotation Required</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% for c in categories %}
+            <tr>
+              <td><strong>{{ c.name }}</strong><div class="small text-muted">{{ c.description }}</div></td>
+              <td>{{ "Yes" if c.requires_quotation else "No" }}</td>
+              <td>{{ status_chip("AVAILABLE" if c.is_active else "OFFLINE") }}</td>
+              <td>
+                <div class="d-flex flex-wrap gap-2">
                   <form method="post" action="{{ url_for('web.admin_categories') }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                     <input type="hidden" name="action" value="toggle_quotation" />
                     <input type="hidden" name="category_id" value="{{ c.id }}" />
                     <button type="submit" class="btn btn-outline-secondary btn-sm">Toggle Quotation</button>
                   </form>
-                  <form method="post" action="{{ url_for('web.admin_categories') }}">
+                  <form method="post" action="{{ url_for('web.admin_categories') }}" data-confirm="Toggle active status for {{ c.name }}?">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                     <input type="hidden" name="action" value="toggle_active" />
                     <input type="hidden" name="category_id" value="{{ c.id }}" />
                     <button type="submit" class="btn btn-outline-primary btn-sm">Toggle Active</button>
                   </form>
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    {% else %}
-      <p class="text-muted mb-0">No categories found.</p>
-    {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
-</div>
 {% endblock %}

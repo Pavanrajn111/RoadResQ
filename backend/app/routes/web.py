@@ -836,6 +836,12 @@ def admin_dashboard():
         "active_categories": db.session.query(ServiceCategory.id)
         .filter(ServiceCategory.is_active.is_(True))
         .count(),
+        "active_requests": db.session.query(BreakdownRequest.id)
+        .filter(BreakdownRequest.status.in_(["PENDING", "ACCEPTED", "ON_THE_WAY", "WORK_STARTED"]))
+        .count(),
+        "completed_requests": db.session.query(BreakdownRequest.id)
+        .filter(BreakdownRequest.status == "COMPLETED")
+        .count(),
     }
     return render_template("dashboards/admin.html", page_title="Admin Overview — RoadResQ", stats=stats)
 
@@ -860,11 +866,93 @@ def admin_verification():
             flash(msg, "danger")
         return redirect(url_for("web.admin_verification"))
 
-    providers = db.session.query(ProviderProfile).order_by(ProviderProfile.created_at.desc()).all()
+    status_filter = (request.args.get("status") or "PENDING_VERIFICATION").upper()
+    q = (request.args.get("q") or "").strip()
+    query = db.session.query(ProviderProfile)
+    if status_filter != "ALL":
+        query = query.filter(ProviderProfile.verification_status == status_filter)
+    if q:
+        query = query.filter(ProviderProfile.business_name.ilike(f"%{q}%"))
+    providers = query.order_by(ProviderProfile.created_at.desc()).all()
     return render_template(
         "admin/verification.html",
         page_title="Provider Verification — RoadResQ",
         providers=providers,
+        status_filter=status_filter,
+        q=q,
+    )
+
+
+@web_bp.route("/admin/users", methods=["GET", "POST"])
+@require_role("ADMIN")
+def admin_users():
+    admin = get_current_user()
+    assert admin is not None
+
+    if request.method == "POST":
+        from app.services.audit import log_audit
+
+        try:
+            target = db.session.get(User, int(request.form["user_id"]))
+            action = (request.form.get("action") or "").lower()
+            if target is not None and target.id != admin.id:
+                old_status = target.account_status
+                if action == "suspend":
+                    target.account_status = "SUSPENDED"
+                elif action == "activate":
+                    target.account_status = "ACTIVE"
+                log_audit(
+                    actor_user_id=admin.id,
+                    action=f"USER_{action.upper()}",
+                    entity_type="User",
+                    entity_id=target.id,
+                    metadata={"old_status": old_status, "new_status": target.account_status},
+                    commit=False,
+                )
+                db.session.commit()
+                flash(f"User {target.email} updated to {target.account_status}.", "success")
+        except (AppError, ValueError) as err:
+            flash(err.message if isinstance(err, AppError) else "Invalid request.", "danger")
+        return redirect(url_for("web.admin_users"))
+
+    q = (request.args.get("q") or "").strip()
+    role_filter = (request.args.get("role") or "ALL").upper()
+    page = request.args.get("page", default=1, type=int) or 1
+    query = db.session.query(User)
+    if role_filter in {"CUSTOMER", "PROVIDER", "ADMIN"}:
+        query = query.filter(User.role == role_filter)
+    if q:
+        query = query.filter((User.name.ilike(f"%{q}%")) | (User.email.ilike(f"%{q}%")))
+    pagination = db.paginate(query.order_by(User.id.desc()), page=max(1, page), per_page=20, error_out=False)
+    return render_template(
+        "admin/users.html",
+        page_title="User Management — RoadResQ",
+        users_list=pagination.items,
+        pagination=pagination,
+        q=q,
+        role_filter=role_filter,
+    )
+
+
+@web_bp.get("/admin/providers")
+@require_role("ADMIN")
+def admin_providers():
+    q = (request.args.get("q") or "").strip()
+    status_filter = (request.args.get("status") or "ALL").upper()
+    page = request.args.get("page", default=1, type=int) or 1
+    query = db.session.query(ProviderProfile)
+    if status_filter in {"PENDING_VERIFICATION", "APPROVED", "REJECTED", "SUSPENDED"}:
+        query = query.filter(ProviderProfile.verification_status == status_filter)
+    if q:
+        query = query.filter(ProviderProfile.business_name.ilike(f"%{q}%"))
+    pagination = db.paginate(query.order_by(ProviderProfile.id.desc()), page=max(1, page), per_page=20, error_out=False)
+    return render_template(
+        "admin/providers.html",
+        page_title="Provider Management — RoadResQ",
+        providers=pagination.items,
+        pagination=pagination,
+        q=q,
+        status_filter=status_filter,
     )
 
 
@@ -915,21 +1003,85 @@ def admin_categories():
 @web_bp.get("/admin/audit")
 @require_role("ADMIN")
 def admin_audit():
-    logs = db.session.query(AuditLog).order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).limit(100).all()
-    return render_template("admin/audit.html", page_title="Audit Log — RoadResQ", logs=logs)
+    action_q = (request.args.get("action") or "").strip()
+    page = request.args.get("page", default=1, type=int) or 1
+    query = db.session.query(AuditLog)
+    if action_q:
+        query = query.filter(AuditLog.action.ilike(f"%{action_q}%"))
+    pagination = db.paginate(
+        query.order_by(AuditLog.created_at.desc(), AuditLog.id.desc()),
+        page=max(1, page),
+        per_page=25,
+        error_out=False,
+    )
+    return render_template(
+        "admin/audit.html",
+        page_title="Audit Log — RoadResQ",
+        logs=pagination.items,
+        pagination=pagination,
+        action_q=action_q,
+    )
 
 
 @web_bp.get("/admin/requests")
 @require_role("ADMIN")
 def admin_requests():
-    requests_list = (
-        db.session.query(BreakdownRequest)
-        .order_by(BreakdownRequest.created_at.desc(), BreakdownRequest.id.desc())
-        .limit(100)
-        .all()
+    q = (request.args.get("q") or "").strip()
+    status_filter = (request.args.get("status") or "ALL").upper()
+    page = request.args.get("page", default=1, type=int) or 1
+    query = db.session.query(BreakdownRequest)
+    if status_filter in {"PENDING", "ACCEPTED", "ON_THE_WAY", "WORK_STARTED", "COMPLETED", "CANCELLED"}:
+        query = query.filter(BreakdownRequest.status == status_filter)
+    if q:
+        query = query.filter(
+            (BreakdownRequest.reference_number.ilike(f"%{q}%"))
+            | (BreakdownRequest.pin_code.ilike(f"%{q}%"))
+            | (BreakdownRequest.locality.ilike(f"%{q}%"))
+        )
+    pagination = db.paginate(
+        query.order_by(BreakdownRequest.created_at.desc(), BreakdownRequest.id.desc()),
+        page=max(1, page),
+        per_page=20,
+        error_out=False,
     )
     return render_template(
         "admin/requests.html",
         page_title="Request Monitor — RoadResQ",
-        requests_list=requests_list,
+        requests_list=pagination.items,
+        pagination=pagination,
+        q=q,
+        status_filter=status_filter,
+    )
+
+
+@web_bp.get("/admin/requests/export.csv")
+@require_role("ADMIN")
+def admin_requests_csv():
+    import csv
+    import io
+    from flask import Response
+
+    q = (request.args.get("q") or "").strip()
+    status_filter = (request.args.get("status") or "ALL").upper()
+    query = db.session.query(BreakdownRequest)
+    if status_filter in {"PENDING", "ACCEPTED", "ON_THE_WAY", "WORK_STARTED", "COMPLETED", "CANCELLED"}:
+        query = query.filter(BreakdownRequest.status == status_filter)
+    if q:
+        query = query.filter(
+            (BreakdownRequest.reference_number.ilike(f"%{q}%"))
+            | (BreakdownRequest.pin_code.ilike(f"%{q}%"))
+            | (BreakdownRequest.locality.ilike(f"%{q}%"))
+        )
+    rows = query.order_by(BreakdownRequest.created_at.desc()).limit(1000).all()
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["Reference", "PIN", "Locality", "Status", "Provider ID", "Created UTC"])
+    for r in rows:
+        writer.writerow([r.reference_number, r.pin_code, r.locality, r.status, r.assigned_provider_id or "", r.created_at.isoformat() if r.created_at else ""])
+
+    return Response(
+        buf.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=roadresq_requests.csv"},
     )

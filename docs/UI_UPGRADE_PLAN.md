@@ -62,7 +62,7 @@
 - [x] **U2** – Public Pages, Authentication & Help
 - [x] **U3** – Customer Web Experience
 - [x] **U4** – Provider Web Experience
-- [ ] **U5** – Admin Web Experience
+- [x] **U5** – Admin Web Experience
 - [ ] **U6** – In-App Notifications (Backend, Web & Mobile)
 - [ ] **U7** – Minimal Backend Additions & Privacy Hardening
 - [ ] **U8** – Flutter Android Upgrade
