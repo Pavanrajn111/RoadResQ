@@ -1,6 +1,7 @@
 """SQLAlchemy models package. Tables are added per stage via Alembic migrations."""
 
 from app.models.audit import AuditLog
+from app.models.notification import Notification
 from app.models.provider import ProviderArea, ProviderProfile, ProviderService, ServiceCategory
 from app.models.request import (
     BreakdownRequest,
@@ -30,4 +31,5 @@ __all__ = [
     "RequestStatusHistory",
     "Quotation",
     "Review",
+    "Notification",
 ]

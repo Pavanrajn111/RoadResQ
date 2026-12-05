@@ -120,6 +120,20 @@
           </ul>
 
           <div class="d-flex align-items-center gap-2">
+            {% if current_user %}
+              <a
+                href="{{ url_for('web.notifications_page') }}"
+                class="btn btn-outline-light btn-sm position-relative"
+                aria-label="Notifications ({{ unread_notification_count }} unread)"
+              >
+                <i class="bi bi-bell-fill" aria-hidden="true"></i>
+                {% if unread_notification_count > 0 %}
+                  <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark">
+                    {{ unread_notification_count }}
+                  </span>
+                {% endif %}
+              </a>
+            {% endif %}
             <button
               type="button"
               id="rrThemeToggle"

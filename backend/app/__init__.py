@@ -65,9 +65,14 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
 
     @app.context_processor
     def _inject_template_globals():
+        from app.services.notifications import get_unread_count
+
+        user = get_current_user()
+        unread_count = get_unread_count(user.id) if user is not None else 0
         return {
             "csrf_token": get_csrf_token,
-            "current_user": get_current_user(),
+            "current_user": user,
+            "unread_notification_count": unread_count,
         }
 
     app.jinja_env.globals["status_meta"] = get_status_meta

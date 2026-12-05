@@ -11,6 +11,7 @@ from app.models.provider import ProviderProfile
 from app.models.request import BreakdownRequest, Review
 from app.models.user import User
 from app.services.idempotency import check_idempotency, compute_request_hash, store_idempotency
+from app.services.notifications import create_notification
 
 
 def submit_review(
@@ -91,6 +92,15 @@ def submit_review(
     if provider is not None:
         provider.rating_avg = round(float(avg_val), 2) if avg_val is not None else None
         provider.rating_count = int(cnt_val or 0)
+        create_notification(
+            user_id=provider.user_id,
+            event_type="REVIEW_RECEIVED",
+            title="New Customer Review",
+            message=f"You received a {rating}/5 rating for {req.reference_number}.",
+            entity_type="BreakdownRequest",
+            entity_id=req.id,
+            commit=False,
+        )
 
     body = review.to_dict()
     store_idempotency(

@@ -822,3 +822,57 @@ def admin_requests_endpoint():
     )
     items, meta = paginate_query(query, page, per_page)
     return jsonify({"items": [r.to_dict() for r in items], "pagination": meta}), 200
+
+
+# ---------------------------------------------------------------------------
+# In-App Notifications (Stage U6)
+# ---------------------------------------------------------------------------
+
+
+@api_v1_bp.get("/notifications")
+@require_auth
+def list_notifications_endpoint():
+    from app.models.notification import Notification
+
+    user = get_current_user()
+    assert user is not None
+    page, per_page = _page_args()
+    query = (
+        db.session.query(Notification)
+        .filter(Notification.user_id == user.id)
+        .order_by(Notification.created_at.desc(), Notification.id.desc())
+    )
+    items, meta = paginate_query(query, page, per_page)
+    return jsonify({"items": [n.to_dict() for n in items], "pagination": meta}), 200
+
+
+@api_v1_bp.get("/notifications/unread-count")
+@require_auth
+def unread_notifications_count_endpoint():
+    from app.services.notifications import get_unread_count
+
+    user = get_current_user()
+    assert user is not None
+    return jsonify({"unread_count": get_unread_count(user.id)}), 200
+
+
+@api_v1_bp.post("/notifications/<int:notification_id>/read")
+@require_auth
+def mark_notification_read_endpoint(notification_id: int):
+    from app.services.notifications import mark_one_read
+
+    user = get_current_user()
+    assert user is not None
+    notif = mark_one_read(user.id, notification_id)
+    return jsonify(notif.to_dict()), 200
+
+
+@api_v1_bp.post("/notifications/read-all")
+@require_auth
+def mark_all_notifications_read_endpoint():
+    from app.services.notifications import mark_all_read
+
+    user = get_current_user()
+    assert user is not None
+    count = mark_all_read(user.id)
+    return jsonify({"message": f"Marked {count} notification(s) as read."}), 200

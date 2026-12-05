@@ -16,6 +16,7 @@ from app.models.request import BreakdownRequest, ProviderAttempt, RequestStatusH
 from app.models.user import User
 from app.services.audit import log_audit
 from app.services.idempotency import check_idempotency, compute_request_hash, store_idempotency
+from app.services.notifications import create_notification
 
 
 def _utcnow() -> datetime:
@@ -168,6 +169,15 @@ def select_provider_for_request(
         ) from exc
 
     body = attempt.to_dict()
+    create_notification(
+        user_id=provider.user_id,
+        event_type="PROVIDER_SELECTED",
+        title="New Breakdown Offer",
+        message=f"You have a new breakdown offer ({req.reference_number}) in PIN {req.pin_code}.",
+        entity_type="BreakdownRequest",
+        entity_id=req.id,
+        commit=False,
+    )
     store_idempotency(
         user_id=customer.id,
         operation=op,
@@ -318,6 +328,15 @@ def accept_attempt(*, provider_user: User, request_id: int) -> BreakdownRequest:
             metadata={"provider_id": provider_id, "attempt_id": attempt_id},
             commit=False,
         )
+        create_notification(
+            user_id=req.customer_id,
+            event_type="PROVIDER_ACCEPTED",
+            title="Provider Accepted Request",
+            message=f"{provider.business_name} accepted your request {req.reference_number}.",
+            entity_type="BreakdownRequest",
+            entity_id=request_id,
+            commit=False,
+        )
 
         db.session.commit()
     except AppError:
@@ -372,5 +391,16 @@ def reject_attempt(*, provider_user: User, request_id: int, reason: str) -> Prov
     attempt.outcome = "REJECTED"
     attempt.rejection_reason = clean_reason
     attempt.responded_at = now
+    req = db.session.get(BreakdownRequest, request_id)
+    if req is not None:
+        create_notification(
+            user_id=req.customer_id,
+            event_type="PROVIDER_REJECTED",
+            title="Provider Declined Offer",
+            message=f"Provider declined {req.reference_number}. You can select another eligible provider.",
+            entity_type="BreakdownRequest",
+            entity_id=req.id,
+            commit=False,
+        )
     db.session.commit()
     return attempt

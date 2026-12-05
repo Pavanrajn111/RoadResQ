@@ -107,6 +107,11 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
         title: Text('Provider • ${widget.user.name}'),
         actions: [
           IconButton(
+            tooltip: 'Notifications',
+            icon: const Icon(Icons.notifications_outlined),
+            onPressed: () => context.push('/notifications'),
+          ),
+          IconButton(
             tooltip: 'Sign Out',
             icon: const Icon(Icons.logout),
             onPressed: () => ref.read(authStateProvider.notifier).logout(),

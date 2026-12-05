@@ -420,6 +420,36 @@ Shared REST API for the RoadResQ Web and Android clients. Updated before impleme
 - **Responses:**
   - `200`: Paginated requests (`BreakdownRequestListResponse`)
 
+### `GET /notifications`
+- **Summary:** List authenticated user's in-app notifications (paginated)
+- **Tag:** Notifications | **Operation ID:** `listNotifications` | **Auth:** Required
+- **Parameters:**
+  - `page` (query, required=False)
+  - `per_page` (query, required=False)
+- **Responses:**
+  - `200`: Paginated notifications (`NotificationListResponse`)
+
+### `GET /notifications/unread-count`
+- **Summary:** Get unread notification count for authenticated user
+- **Tag:** Notifications | **Operation ID:** `getUnreadNotificationCount` | **Auth:** Required
+- **Responses:**
+  - `200`: Unread count (`UnreadCountResponse`)
+
+### `POST /notifications/{notification_id}/read`
+- **Summary:** Mark a single owned notification as read
+- **Tag:** Notifications | **Operation ID:** `markNotificationRead` | **Auth:** Required
+- **Parameters:**
+  - `notification_id` (path, required=True)
+- **Responses:**
+  - `200`: Marked as read (`NotificationSchema`)
+  - `404`: Notification not found (`ErrorResponse`)
+
+### `POST /notifications/read-all`
+- **Summary:** Mark all notifications as read for authenticated user
+- **Tag:** Notifications | **Operation ID:** `markAllNotificationsRead` | **Auth:** Required
+- **Responses:**
+  - `200`: All marked as read (`MessageResponse`)
+
 ## Schemas
 
 ### `HealthResponse`
@@ -824,6 +854,30 @@ Shared REST API for the RoadResQ Web and Android clients. Updated before impleme
 | `total_requests` | `integer` | Yes |  |
 | `active_requests` | `integer` | Yes |  |
 | `completed_requests` | `integer` | Yes |  |
+
+### `NotificationSchema`
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | `integer` | Yes |  |
+| `user_id` | `integer` | Yes |  |
+| `event_type` | `string` | Yes |  |
+| `title` | `string` | Yes |  |
+| `message` | `string` | Yes |  |
+| `entity_type` | `string (nullable)` | No |  |
+| `entity_id` | `integer (nullable)` | No |  |
+| `is_read` | `boolean` | Yes |  |
+| `created_at` | `string` | Yes |  |
+
+### `NotificationListResponse`
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | `array` | Yes |  |
+| `pagination` | `PaginationMeta` | Yes |  |
+
+### `UnreadCountResponse`
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `unread_count` | `integer` | Yes |  |
 
 ### `ErrorDetail`
 | Field | Type | Required | Notes |

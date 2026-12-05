@@ -117,6 +117,37 @@ def help_page():
     return render_template("help.html", page_title="Help & About — RoadResQ")
 
 
+@web_bp.route("/notifications", methods=["GET", "POST"])
+@require_auth
+def notifications_page():
+    from app.models.notification import Notification
+    from app.services.notifications import mark_all_read, mark_one_read
+
+    user = get_current_user()
+    assert user is not None
+
+    if request.method == "POST":
+        action = request.form.get("action")
+        try:
+            if action == "read_one":
+                mark_one_read(user.id, int(request.form["notification_id"]))
+            elif action == "read_all":
+                mark_all_read(user.id)
+                flash("All notifications marked as read.", "success")
+        except (AppError, ValueError) as err:
+            flash(err.message if isinstance(err, AppError) else "Invalid request.", "danger")
+        return redirect(url_for("web.notifications_page"))
+
+    items = (
+        db.session.query(Notification)
+        .filter(Notification.user_id == user.id)
+        .order_by(Notification.created_at.desc(), Notification.id.desc())
+        .limit(50)
+        .all()
+    )
+    return render_template("notifications.html", page_title="Notifications — RoadResQ", notifications=items)
+
+
 @web_bp.get("/dev/styleguide")
 def dev_styleguide():
     """Development-only design system showcase (404 outside development)."""

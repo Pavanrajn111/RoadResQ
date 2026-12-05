@@ -1189,6 +1189,84 @@ paths:
               schema:
                 $ref: "#/components/schemas/BreakdownRequestListResponse"
 
+  /notifications:
+    get:
+      summary: List authenticated user's in-app notifications (paginated)
+      operationId: listNotifications
+      tags: [Notifications]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema: {type: integer, default: 1}
+        - in: query
+          name: per_page
+          schema: {type: integer, default: 20}
+      responses:
+        "200":
+          description: Paginated notifications
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationListResponse"
+
+  /notifications/unread-count:
+    get:
+      summary: Get unread notification count for authenticated user
+      operationId: getUnreadNotificationCount
+      tags: [Notifications]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Unread count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnreadCountResponse"
+
+  /notifications/{notification_id}/read:
+    post:
+      summary: Mark a single owned notification as read
+      operationId: markNotificationRead
+      tags: [Notifications]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: notification_id
+          required: true
+          schema: {type: integer}
+      responses:
+        "200":
+          description: Marked as read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSchema"
+        "404":
+          description: Notification not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /notifications/read-all:
+    post:
+      summary: Mark all notifications as read for authenticated user
+      operationId: markAllNotificationsRead
+      tags: [Notifications]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: All marked as read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1700,6 +1778,37 @@ components:
         total_requests: {type: integer}
         active_requests: {type: integer}
         completed_requests: {type: integer}
+
+    NotificationSchema:
+      type: object
+      required: [id, user_id, event_type, title, message, is_read, created_at]
+      properties:
+        id: {type: integer}
+        user_id: {type: integer}
+        event_type: {type: string}
+        title: {type: string}
+        message: {type: string}
+        entity_type: {type: string, nullable: true}
+        entity_id: {type: integer, nullable: true}
+        is_read: {type: boolean}
+        created_at: {type: string, format: date-time}
+
+    NotificationListResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationSchema"
+        pagination:
+          $ref: "#/components/schemas/PaginationMeta"
+
+    UnreadCountResponse:
+      type: object
+      required: [unread_count]
+      properties:
+        unread_count: {type: integer}
 
     ErrorDetail:
       type: object

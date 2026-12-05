@@ -5,6 +5,7 @@ import '../core/storage/token_storage.dart';
 import '../models/auth_models.dart';
 import '../repositories/auth_repository.dart';
 import '../repositories/customer_repository.dart';
+import '../repositories/notification_repository.dart';
 import '../repositories/provider_repository.dart';
 
 final tokenStorageProvider = Provider<TokenStorage>((ref) => const TokenStorage());
@@ -32,6 +33,10 @@ final customerRepositoryProvider = Provider<CustomerRepository>(
 
 final providerRepositoryProvider = Provider<ProviderRepository>(
   (ref) => ProviderRepository(ref.watch(apiClientProvider)),
+);
+
+final notificationRepositoryProvider = Provider<NotificationRepository>(
+  (ref) => NotificationRepository(ref.watch(apiClientProvider)),
 );
 
 class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {

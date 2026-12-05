@@ -7,6 +7,7 @@ import '../screens/customer/customer_home_screen.dart';
 import '../screens/customer/request_detail_screen.dart';
 import '../screens/customer/vehicle_list_screen.dart';
 import '../screens/login_screen.dart';
+import '../screens/notifications_screen.dart';
 import '../screens/onboarding_screen.dart';
 import '../screens/provider/provider_home_screen.dart';
 import '../screens/provider/provider_requests_screen.dart';
@@ -65,6 +66,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/provider/requests', builder: (_, __) => const ProviderRequestsScreen()),
       GoRoute(path: '/provider/services', builder: (_, __) => const ProviderServicesAreasScreen()),
+      GoRoute(path: '/notifications', builder: (_, __) => const NotificationsScreen()),
     ],
   );
 });

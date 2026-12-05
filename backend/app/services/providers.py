@@ -14,6 +14,7 @@ from app.models.provider import (
     ServiceCategory,
 )
 from app.services.audit import log_audit
+from app.services.notifications import create_notification
 
 
 def paginate_query(query, page: int = 1, per_page: int = 20) -> tuple[list[Any], dict[str, int]]:
@@ -202,6 +203,15 @@ def decide_provider_verification(
         entity_type="ProviderProfile",
         entity_id=provider.id,
         metadata={"old_status": old_status, "new_status": target, "note": provider.verification_note},
+        commit=False,
+    )
+    create_notification(
+        user_id=provider.user_id,
+        event_type="PROVIDER_VERIFICATION_DECIDED",
+        title="Provider Verification Updated",
+        message=f"Your provider account status is now {target}.",
+        entity_type="ProviderProfile",
+        entity_id=provider.id,
         commit=False,
     )
     db.session.commit()

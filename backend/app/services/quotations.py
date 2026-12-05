@@ -12,6 +12,7 @@ from app.models.provider import ProviderProfile
 from app.models.request import BreakdownRequest, Quotation
 from app.models.user import User
 from app.services.idempotency import check_idempotency, compute_request_hash, store_idempotency
+from app.services.notifications import create_notification
 
 
 def _utcnow() -> datetime:
@@ -104,6 +105,15 @@ def submit_quotation(
     db.session.flush()
 
     body = quotation.to_dict()
+    create_notification(
+        user_id=req.customer_id,
+        event_type="QUOTATION_RECEIVED",
+        title="Quotation Received",
+        message=f"A new quotation (v{quotation.version}) was submitted for {req.reference_number}.",
+        entity_type="BreakdownRequest",
+        entity_id=req.id,
+        commit=False,
+    )
     store_idempotency(
         user_id=provider_user.id,
         operation=op,
@@ -171,6 +181,17 @@ def decide_quotation(
     db.session.flush()
 
     body = latest.to_dict()
+    prov = db.session.get(ProviderProfile, latest.provider_id)
+    if prov is not None:
+        create_notification(
+            user_id=prov.user_id,
+            event_type=f"QUOTATION_{latest.status}",
+            title=f"Quotation {latest.status.title()}",
+            message=f"Customer {latest.status.lower()} quotation v{latest.version} for {req.reference_number}.",
+            entity_type="BreakdownRequest",
+            entity_id=req.id,
+            commit=False,
+        )
     store_idempotency(
         user_id=customer.id,
         operation=op,

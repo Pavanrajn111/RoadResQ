@@ -83,6 +83,11 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen>
         title: Text('RoadResQ • ${widget.user.name}'),
         actions: [
           IconButton(
+            tooltip: 'Notifications',
+            icon: const Icon(Icons.notifications_outlined),
+            onPressed: () => context.push('/notifications'),
+          ),
+          IconButton(
             tooltip: 'My Vehicles',
             icon: const Icon(Icons.directions_car),
             onPressed: () => context.push('/customer/vehicles'),

@@ -14,6 +14,7 @@ from app.models.request import BreakdownRequest, ProviderAttempt, Quotation, Req
 from app.models.user import User
 from app.services.audit import log_audit
 from app.services.idempotency import check_idempotency, compute_request_hash, store_idempotency
+from app.services.notifications import create_notification
 
 # Central transition table: (old_status, new_status) -> allowed actor roles
 ALLOWED_TRANSITIONS: dict[tuple[str, str], set[str]] = {
@@ -186,6 +187,17 @@ def transition_request_status(
     updated_req = db.session.get(BreakdownRequest, request_id)
     assert updated_req is not None
     body = updated_req.to_dict()
+
+    if actor.id != updated_req.customer_id:
+        create_notification(
+            user_id=updated_req.customer_id,
+            event_type="SERVICE_COMPLETED" if new_status == "COMPLETED" else "REQUEST_STATUS_CHANGED",
+            title=f"Request {new_status.replace('_', ' ').title()}",
+            message=f"Request {updated_req.reference_number} is now {new_status}.",
+            entity_type="BreakdownRequest",
+            entity_id=updated_req.id,
+            commit=False,
+        )
 
     store_idempotency(
         user_id=actor.id,

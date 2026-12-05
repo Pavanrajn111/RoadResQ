@@ -221,3 +221,41 @@ class QuotationModel {
     );
   }
 }
+
+class NotificationModel {
+  final int id;
+  final int userId;
+  final String eventType;
+  final String title;
+  final String message;
+  final String? entityType;
+  final int? entityId;
+  final bool isRead;
+  final String createdAt;
+
+  const NotificationModel({
+    required this.id,
+    required this.userId,
+    required this.eventType,
+    required this.title,
+    required this.message,
+    this.entityType,
+    this.entityId,
+    required this.isRead,
+    required this.createdAt,
+  });
+
+  factory NotificationModel.fromJson(Map<String, dynamic> json) {
+    return NotificationModel(
+      id: (json['id'] as num).toInt(),
+      userId: (json['user_id'] as num).toInt(),
+      eventType: json['event_type'] as String,
+      title: json['title'] as String,
+      message: json['message'] as String,
+      entityType: json['entity_type'] as String?,
+      entityId: (json['entity_id'] as num?)?.toInt(),
+      isRead: json['is_read'] as bool? ?? false,
+      createdAt: json['created_at'] as String,
+    );
+  }
+}
