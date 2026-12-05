@@ -556,18 +556,27 @@ def list_provider_requests():
     expire_overdue_attempts(provider_id=provider.id)
     page, per_page = _page_args()
     query = (
-        db.session.query(ProviderAttempt, BreakdownRequest)
-        .join(BreakdownRequest, BreakdownRequest.id == ProviderAttempt.request_id)
+        db.session.query(ProviderAttempt)
         .filter(ProviderAttempt.provider_id == provider.id)
         .order_by(ProviderAttempt.offered_at.desc())
     )
     items, meta = paginate_query(query, page, per_page)
+    serialized = []
+    for att in items:
+        req = db.session.get(BreakdownRequest, att.request_id)
+        if req is None:
+            continue
+        req_dict = req.to_dict()
+        # Privacy: only reveal customer name & phone after provider acceptance
+        if att.outcome == "ACCEPTED" and req.status in {"ACCEPTED", "ON_THE_WAY", "WORK_STARTED", "COMPLETED"}:
+            cust = db.session.get(User, req.customer_id)
+            if cust is not None:
+                req_dict["customer_contact"] = {"name": cust.name, "phone": cust.phone}
+        serialized.append({"request": req_dict, "attempt": att.to_dict()})
     return (
         jsonify(
             {
-                "items": [
-                    {"request": req.to_dict(), "attempt": att.to_dict()} for att, req in items
-                ],
+                "items": serialized,
                 "pagination": meta,
             }
         ),

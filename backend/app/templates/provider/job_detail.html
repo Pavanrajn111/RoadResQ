@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% from "components/_macros.html" import page_header, request_timeline, status_chip %}
+
+{% block content %}
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h4 fw-bold mb-1">Job <code>{{ req.reference_number }}</code></h1>
+      <span class="small text-muted">Last updated: {{ req.updated_at | ist }}</span>
+    </div>
+    {{ status_chip(req.status) }}
+  </div>
+
+  <div class="card mb-4">
+    <div class="card-body p-4">
+      <dl class="row mb-3">
+        <dt class="col-sm-3">Service Category</dt>
+        <dd class="col-sm-9">{{ req.category.name }}</dd>
+        <dt class="col-sm-3">Vehicle</dt>
+        <dd class="col-sm-9">{{ req.vehicle.make }} {{ req.vehicle.model }} ({{ req.vehicle.registration_number }})</dd>
+        <dt class="col-sm-3">Service Area</dt>
+        <dd class="col-sm-9">{{ req.locality }} ({{ req.pin_code }}) — Landmark: {{ req.landmark }}</dd>
+        <dt class="col-sm-3">Description</dt>
+        <dd class="col-sm-9">{{ req.description }}</dd>
+        {% if customer_contact %}
+          <dt class="col-sm-3">Customer Contact</dt>
+          <dd class="col-sm-9">
+            <strong>{{ customer_contact.name }}</strong> ·
+            <a href="tel:{{ customer_contact.phone }}">{{ customer_contact.phone }}</a>
+          </dd>
+        {% else %}
+          <dt class="col-sm-3">Customer Contact</dt>
+          <dd class="col-sm-9 text-muted small">Hidden until you accept this request.</dd>
+        {% endif %}
+        {% if req.photo_path %}
+          <dt class="col-sm-3">Photo</dt>
+          <dd class="col-sm-9">
+            <img src="{{ url_for('web.web_request_photo', request_id=req.id) }}" alt="Breakdown photo" class="img-fluid rounded border" style="max-height: 240px;" />
+          </dd>
+        {% endif %}
+      </dl>
+
+      {% if attempt and attempt.outcome == 'ACCEPTED' and req.status in ['ACCEPTED', 'ON_THE_WAY', 'WORK_STARTED'] %}
+        <div class="d-flex flex-wrap gap-2">
+          <form method="post" action="{{ url_for('web.provider_requests') }}" class="d-flex gap-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="update_status" />
+            <input type="hidden" name="request_id" value="{{ req.id }}" />
+            {% if req.status == 'ACCEPTED' %}
+              <button type="submit" name="status" value="ON_THE_WAY" class="btn rr-btn-primary">Mark On The Way</button>
+              <button type="submit" name="status" value="CANCELLED" class="btn btn-outline-danger">Cancel Job</button>
+            {% elif req.status == 'ON_THE_WAY' %}
+              <button type="submit" name="status" value="WORK_STARTED" class="btn rr-btn-primary">Mark Work Started</button>
+            {% elif req.status == 'WORK_STARTED' %}
+              <button type="submit" name="status" value="COMPLETED" class="btn btn-success">Mark Completed</button>
+            {% endif %}
+          </form>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if attempt and attempt.outcome == 'ACCEPTED' and req.status in ['ACCEPTED', 'ON_THE_WAY'] %}
+    <div class="card mb-4">
+      <div class="card-body p-4">
+        <h2 class="h5 fw-bold mb-3">Quotation Builder</h2>
+        <form method="post" action="{{ url_for('web.provider_requests') }}" class="row g-2 align-items-end mb-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="submit_quotation" />
+          <input type="hidden" name="request_id" value="{{ req.id }}" />
+          <div class="col-md-4">
+            <label for="amount_rupees" class="form-label fw-semibold">Amount (INR)</label>
+            <input type="number" min="0" step="1" class="form-control" id="amount_rupees" name="amount_rupees" required />
+          </div>
+          <div class="col-md-5">
+            <label for="notes" class="form-label fw-semibold">Notes</label>
+            <input type="text" class="form-control" id="notes" name="notes" placeholder="Breakdown of parts/labour" />
+          </div>
+          <div class="col-md-3">
+            <button type="submit" class="btn rr-btn-primary w-100" data-loading-text="Sending...">Send Quotation</button>
+          </div>
+        </form>
+
+        {% if quotations %}
+          <ul class="list-group list-group-flush">
+            {% for q in quotations %}
+              <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                <span><strong>v{{ q.version }}: {{ q.amount | paise }}</strong> {% if q.notes %}— {{ q.notes }}{% endif %}</span>
+                {{ status_chip(q.status) }}
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="card">
+    <div class="card-body p-4">
+      <h2 class="h6 fw-bold mb-3">Status History</h2>
+      {{ request_timeline(history, req.status) }}
+    </div>
+  </div>
+{% endblock %}

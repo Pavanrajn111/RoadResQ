@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "components/_macros.html" import form_field, page_header, status_chip %}
+
+{% block content %}
+  {{ page_header("Provider Profile", "Update your workshop name and base address.") }}
+
+  <div class="row justify-content-center">
+    <div class="col-lg-6">
+      <div class="card">
+        <div class="card-body p-4">
+          {% if provider %}
+            <div class="mb-3 d-flex align-items-center gap-2">
+              <span class="small text-muted">Verification:</span>
+              {{ status_chip(provider.verification_status) }}
+            </div>
+          {% endif %}
+          <form method="post" action="{{ url_for('web.provider_profile') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            {{ form_field("business_name", "Business Name", provider.business_name if provider else "", required=True) }}
+            {{ form_field("address", "Workshop / Base Address", provider.address if provider else "", required=True) }}
+            <button type="submit" class="btn rr-btn-primary w-100" data-loading-text="Saving...">Save Profile</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

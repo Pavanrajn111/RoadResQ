@@ -61,7 +61,7 @@
 - [x] **U1** – Design System, Self-Hosted Vendor Assets, Base Layout, Jinja Components & `/dev/styleguide`
 - [x] **U2** – Public Pages, Authentication & Help
 - [x] **U3** – Customer Web Experience
-- [ ] **U4** – Provider Web Experience
+- [x] **U4** – Provider Web Experience
 - [ ] **U5** – Admin Web Experience
 - [ ] **U6** – In-App Notifications (Backend, Web & Mobile)
 - [ ] **U7** – Minimal Backend Additions & Privacy Hardening

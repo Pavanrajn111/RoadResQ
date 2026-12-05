@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "components/_macros.html" import empty_state, page_header, stat_tile %}
+
+{% block content %}
+  {{ page_header("Reviews & Performance", "Verified customer ratings for your completed jobs.") }}
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">{{ stat_tile("Completed Jobs", completed_count, "bi-patch-check-fill", "success") }}</div>
+    <div class="col-md-4">{{ stat_tile("Total Reviews", provider.rating_count, "bi-chat-square-text", "info") }}</div>
+    <div class="col-md-4">{{ stat_tile("Average Rating", ("%.1f / 5"|format(provider.rating_avg)) if provider.rating_avg is not none else "—", "bi-star-fill", "warning") }}</div>
+  </div>
+
+  {% if reviews_list %}
+    <div class="row g-3">
+      {% for rev in reviews_list %}
+        <div class="col-12">
+          <div class="card">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <strong><i class="bi bi-star-fill text-warning me-1" aria-hidden="true"></i>{{ rev.rating }} / 5</strong>
+                <span class="small text-muted">{{ rev.created_at | ist }}</span>
+              </div>
+              <p class="mb-0 small">{{ rev.comment or "No written comment." }}</p>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    {{ empty_state("No Reviews Yet", "Customer reviews appear here after jobs are completed.", "bi-star") }}
+  {% endif %}
+{% endblock %}

@@ -537,10 +537,101 @@ def provider_dashboard():
             flash(err.message, "danger")
         return redirect(url_for("web.provider_dashboard"))
 
+    if provider is not None:
+        expire_overdue_attempts(provider_id=provider.id)
+        pending_count = (
+            db.session.query(ProviderAttempt.id)
+            .filter(ProviderAttempt.provider_id == provider.id, ProviderAttempt.outcome == "OFFERED")
+            .count()
+        )
+        completed_count = (
+            db.session.query(BreakdownRequest.id)
+            .filter(
+                BreakdownRequest.assigned_provider_id == provider.id,
+                BreakdownRequest.status == "COMPLETED",
+            )
+            .count()
+        )
+        active_job = (
+            db.session.query(BreakdownRequest)
+            .filter(
+                BreakdownRequest.assigned_provider_id == provider.id,
+                BreakdownRequest.status.in_(["ACCEPTED", "ON_THE_WAY", "WORK_STARTED"]),
+            )
+            .order_by(BreakdownRequest.updated_at.desc())
+            .first()
+        )
+    else:
+        pending_count = 0
+        completed_count = 0
+        active_job = None
+
     return render_template(
         "dashboards/provider.html",
         page_title="Provider Dashboard — RoadResQ",
         provider=provider,
+        pending_count=pending_count,
+        completed_count=completed_count,
+        active_job=active_job,
+    )
+
+
+@web_bp.route("/provider/profile", methods=["GET", "POST"])
+@require_role("PROVIDER")
+def provider_profile():
+    user = get_current_user()
+    assert user is not None
+    provider = db.session.query(ProviderProfile).filter(ProviderProfile.user_id == user.id).first()
+
+    if request.method == "POST":
+        try:
+            payload = validate_provider_profile_payload(request.form.to_dict())
+            if provider is None:
+                provider = create_provider_profile(user_id=user.id, **payload)
+                flash("Provider profile submitted for admin verification.", "success")
+            else:
+                provider = update_provider_profile(provider, **payload)
+                flash("Provider profile updated.", "success")
+        except AppError as err:
+            flash(err.message, "danger")
+        return redirect(url_for("web.provider_profile"))
+
+    return render_template(
+        "provider/profile.html",
+        page_title="Provider Profile — RoadResQ",
+        provider=provider,
+    )
+
+
+@web_bp.get("/provider/reviews")
+@require_role("PROVIDER")
+def provider_reviews():
+    user = get_current_user()
+    assert user is not None
+    provider = db.session.query(ProviderProfile).filter(ProviderProfile.user_id == user.id).first()
+    if provider is None:
+        flash("Please submit your provider business profile first.", "warning")
+        return redirect(url_for("web.provider_dashboard"))
+    reviews_list = (
+        db.session.query(Review)
+        .filter(Review.provider_id == provider.id)
+        .order_by(Review.created_at.desc())
+        .all()
+    )
+    completed_count = (
+        db.session.query(BreakdownRequest.id)
+        .filter(
+            BreakdownRequest.assigned_provider_id == provider.id,
+            BreakdownRequest.status == "COMPLETED",
+        )
+        .count()
+    )
+    return render_template(
+        "provider/reviews.html",
+        page_title="Reviews & Performance — RoadResQ",
+        provider=provider,
+        reviews_list=reviews_list,
+        completed_count=completed_count,
     )
 
 
@@ -654,18 +745,75 @@ def provider_requests():
             flash(err.message if isinstance(err, AppError) else "Invalid request.", "danger")
         return redirect(url_for("web.provider_requests"))
 
-    items = (
+    tab = (request.args.get("tab") or "all").lower()
+    query = (
         db.session.query(ProviderAttempt, BreakdownRequest)
         .join(BreakdownRequest, BreakdownRequest.id == ProviderAttempt.request_id)
         .filter(ProviderAttempt.provider_id == provider.id)
-        .order_by(ProviderAttempt.offered_at.desc())
-        .all()
     )
+    if tab == "inbox":
+        query = query.filter(ProviderAttempt.outcome == "OFFERED")
+    elif tab == "active":
+        query = query.filter(
+            ProviderAttempt.outcome == "ACCEPTED",
+            BreakdownRequest.status.in_(["ACCEPTED", "ON_THE_WAY", "WORK_STARTED"]),
+        )
+    elif tab == "completed":
+        query = query.filter(
+            ProviderAttempt.outcome == "ACCEPTED",
+            BreakdownRequest.status == "COMPLETED",
+        )
+    items = query.order_by(ProviderAttempt.offered_at.desc()).all()
     return render_template(
         "provider/requests.html",
         page_title="Incoming & Assigned Requests — RoadResQ",
         provider=provider,
         items=items,
+        tab=tab,
+    )
+
+
+@web_bp.get("/provider/requests/<int:request_id>")
+@require_role("PROVIDER")
+def provider_job_detail(request_id: int):
+    user = get_current_user()
+    assert user is not None
+    provider = db.session.query(ProviderProfile).filter(ProviderProfile.user_id == user.id).first()
+    if provider is None:
+        raise AppError("NOT_FOUND", "Provider profile not found.", 404)
+    expire_overdue_attempts(request_id=request_id)
+    req = get_authorized_request(request_id, user)
+    attempt = (
+        db.session.query(ProviderAttempt)
+        .filter(ProviderAttempt.request_id == req.id, ProviderAttempt.provider_id == provider.id)
+        .first()
+    )
+    quotations = (
+        db.session.query(Quotation)
+        .filter(Quotation.request_id == req.id)
+        .order_by(Quotation.version.desc())
+        .all()
+    )
+    history = (
+        db.session.query(RequestStatusHistory)
+        .filter(RequestStatusHistory.request_id == req.id)
+        .order_by(RequestStatusHistory.created_at.asc())
+        .all()
+    )
+    # Privacy: reveal customer name & phone ONLY after provider acceptance
+    customer_contact = None
+    if req.assigned_provider_id == provider.id and req.status in {"ACCEPTED", "ON_THE_WAY", "WORK_STARTED", "COMPLETED"}:
+        customer_contact = db.session.get(User, req.customer_id)
+
+    return render_template(
+        "provider/job_detail.html",
+        page_title=f"Job {req.reference_number} — RoadResQ",
+        provider=provider,
+        req=req,
+        attempt=attempt,
+        quotations=quotations,
+        history=history,
+        customer_contact=customer_contact,
     )
 
 

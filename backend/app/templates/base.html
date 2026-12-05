@@ -74,13 +74,18 @@
                   </a>
                 </li>
                 <li class="nav-item">
-                  <a class="nav-link {% if ep == 'web.provider_requests' %}active{% endif %}" href="{{ url_for('web.provider_requests') }}">
+                  <a class="nav-link {% if ep in ['web.provider_requests', 'web.provider_job_detail'] %}active{% endif %}" href="{{ url_for('web.provider_requests') }}">
                     <i class="bi bi-inbox me-1" aria-hidden="true"></i>Requests
                   </a>
                 </li>
                 <li class="nav-item">
                   <a class="nav-link {% if ep == 'web.provider_services' %}active{% endif %}" href="{{ url_for('web.provider_services') }}">
                     <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Services &amp; Areas
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link {% if ep == 'web.provider_reviews' %}active{% endif %}" href="{{ url_for('web.provider_reviews') }}">
+                    <i class="bi bi-star me-1" aria-hidden="true"></i>Reviews
                   </a>
                 </li>
               {% elif current_user.role == 'ADMIN' %}
@@ -135,6 +140,8 @@
                   <li><span class="dropdown-item-text small text-muted">Role: {{ current_user.role }}</span></li>
                   {% if current_user.role == 'CUSTOMER' %}
                     <li><a class="dropdown-item" href="{{ url_for('web.customer_profile') }}"><i class="bi bi-person me-1" aria-hidden="true"></i>My Profile</a></li>
+                  {% elif current_user.role == 'PROVIDER' %}
+                    <li><a class="dropdown-item" href="{{ url_for('web.provider_profile') }}"><i class="bi bi-shop me-1" aria-hidden="true"></i>Provider Profile</a></li>
                   {% endif %}
                   <li><hr class="dropdown-divider" /></li>
                   <li>

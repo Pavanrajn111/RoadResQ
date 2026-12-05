@@ -1,67 +1,94 @@
 {% extends "base.html" %}
-{% block content %}
-<div class="row g-3">
-  <div class="col-lg-6">
-    <div class="card shadow-sm border-0">
-      <div class="card-body p-4">
-        <h1 class="h4 mb-3">Provider Business Profile</h1>
-        {% if provider %}
-          <p class="mb-2">
-            <strong>Verification Status:</strong>
-            <span class="badge bg-{{ 'success' if provider.verification_status == 'APPROVED' else 'warning text-dark' if provider.verification_status == 'PENDING_VERIFICATION' else 'danger' }}">
-              {{ provider.verification_status }}
-            </span>
-          </p>
-          {% if provider.verification_note %}
-            <p class="small text-muted">Admin note: {{ provider.verification_note }}</p>
-          {% endif %}
-        {% else %}
-          <div class="alert alert-info">Submit your business details below to enter the admin verification queue.</div>
-        {% endif %}
+{% from "components/_macros.html" import page_header, stat_tile, status_chip %}
 
-        <form method="post" action="{{ url_for('web.provider_dashboard') }}">
+{% block content %}
+  {{ page_header("Provider Dashboard", "Manage your availability, incoming offers, active job, and service coverage.", url_for('web.provider_requests'), "View Requests", "bi-inbox") }}
+
+  {% if not provider %}
+    <div class="card mb-4">
+      <div class="card-body p-4">
+        <h2 class="h5 fw-bold mb-2">Submit Your Business Profile</h2>
+        <p class="text-muted small mb-3">Complete your workshop profile to enter the administrator verification queue.</p>
+        <form method="post" action="{{ url_for('web.provider_dashboard') }}" class="row g-3">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
           <input type="hidden" name="action" value="save_profile" />
-          <div class="mb-3">
-            <label for="business_name" class="form-label">Business Name</label>
-            <input type="text" class="form-control" id="business_name" name="business_name" value="{{ provider.business_name if provider else '' }}" required />
+          <div class="col-md-6">
+            <label for="business_name" class="form-label fw-semibold">Business Name</label>
+            <input type="text" class="form-control" id="business_name" name="business_name" required />
           </div>
-          <div class="mb-3">
-            <label for="address" class="form-label">Workshop / Base Address</label>
-            <input type="text" class="form-control" id="address" name="address" value="{{ provider.address if provider else '' }}" required />
+          <div class="col-md-6">
+            <label for="address" class="form-label fw-semibold">Workshop / Base Address</label>
+            <input type="text" class="form-control" id="address" name="address" required />
           </div>
-          <button type="submit" class="btn rr-btn-primary">Save Profile</button>
+          <div class="col-12">
+            <button type="submit" class="btn rr-btn-primary" data-loading-text="Submitting...">Submit for Verification</button>
+          </div>
         </form>
       </div>
     </div>
-  </div>
-
-  <div class="col-lg-6">
-    <div class="card shadow-sm border-0">
-      <div class="card-body p-4">
-        <h2 class="h5 mb-3">Availability &amp; Capacity</h2>
-        {% if provider %}
-          <p>
-            <strong>Availability:</strong> {{ provider.availability_status }}<br />
-            <strong>Active Jobs:</strong> {{ provider.active_job_count }} / {{ provider.max_active_jobs }}
-          </p>
-          {% if provider.verification_status == 'APPROVED' %}
-            <form method="post" action="{{ url_for('web.provider_dashboard') }}" class="d-flex gap-2">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-              <input type="hidden" name="action" value="toggle_availability" />
-              <button type="submit" name="availability_status" value="AVAILABLE" class="btn btn-success btn-sm">Set Available</button>
-              <button type="submit" name="availability_status" value="OFFLINE" class="btn btn-secondary btn-sm">Set Offline</button>
-            </form>
-          {% else %}
-            <p class="text-muted small mb-0">Availability controls unlock once an administrator approves your account.</p>
+  {% else %}
+    {# Verification & Availability Banner #}
+    <div class="card mb-4">
+      <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <h2 class="h5 fw-bold mb-1">{{ provider.business_name }}</h2>
+          <div class="d-flex flex-wrap gap-2 align-items-center">
+            {{ status_chip(provider.verification_status) }}
+            {{ status_chip(provider.availability_status) }}
+          </div>
+          {% if provider.verification_note %}
+            <div class="small text-muted mt-1">Admin note: {{ provider.verification_note }}</div>
           {% endif %}
-          <hr />
-          <a href="{{ url_for('web.provider_services') }}" class="btn btn-outline-primary btn-sm">Manage Services &amp; PIN Areas</a>
-        {% else %}
-          <p class="text-muted mb-0">Submit your profile first to configure availability and services.</p>
+        </div>
+        {% if provider.verification_status == 'APPROVED' %}
+          <form method="post" action="{{ url_for('web.provider_dashboard') }}" class="d-flex gap-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="toggle_availability" />
+            <button type="submit" name="availability_status" value="AVAILABLE" class="btn btn-success btn-sm" {% if provider.availability_status == 'AVAILABLE' or provider.active_job_count >= provider.max_active_jobs %}disabled{% endif %}>
+              Set Available
+            </button>
+            <button type="submit" name="availability_status" value="OFFLINE" class="btn btn-outline-secondary btn-sm" {% if provider.availability_status == 'OFFLINE' %}disabled{% endif %}>
+              Set Offline
+            </button>
+          </form>
         {% endif %}
       </div>
     </div>
-  </div>
-</div>
+
+    {# Stat Tiles (real DB counts only) #}
+    <div class="row g-3 mb-4">
+      <div class="col-sm-6 col-lg-3">{{ stat_tile("Pending Offers", pending_count, "bi-clock-history", "warning") }}</div>
+      <div class="col-sm-6 col-lg-3">{{ stat_tile("Active Jobs", provider.active_job_count ~ " / " ~ provider.max_active_jobs, "bi-tools", "info") }}</div>
+      <div class="col-sm-6 col-lg-3">{{ stat_tile("Completed Jobs", completed_count, "bi-patch-check-fill", "success") }}</div>
+      <div class="col-sm-6 col-lg-3">{{ stat_tile("Rating", ("%.1f (%d)"|format(provider.rating_avg, provider.rating_count)) if provider.rating_avg is not none else "No ratings yet", "bi-star-fill", "neutral") }}</div>
+    </div>
+
+    {# Prominent Active Job Next Action #}
+    {% if active_job %}
+      <div class="card border-primary mb-4">
+        <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+          <div>
+            <span class="small text-muted d-block">Current Active Job — Next Action</span>
+            <h2 class="h5 fw-bold mb-1"><code>{{ active_job.reference_number }}</code> · {{ active_job.locality }} ({{ active_job.pin_code }})</h2>
+            {{ status_chip(active_job.status) }}
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <form method="post" action="{{ url_for('web.provider_requests') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="action" value="update_status" />
+              <input type="hidden" name="request_id" value="{{ active_job.id }}" />
+              {% if active_job.status == 'ACCEPTED' %}
+                <button type="submit" name="status" value="ON_THE_WAY" class="btn rr-btn-primary">Mark On The Way</button>
+              {% elif active_job.status == 'ON_THE_WAY' %}
+                <button type="submit" name="status" value="WORK_STARTED" class="btn rr-btn-primary">Mark Work Started</button>
+              {% elif active_job.status == 'WORK_STARTED' %}
+                <button type="submit" name="status" value="COMPLETED" class="btn btn-success">Mark Completed</button>
+              {% endif %}
+            </form>
+            <a href="{{ url_for('web.provider_job_detail', request_id=active_job.id) }}" class="btn btn-outline-primary">Open Job Details</a>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+  {% endif %}
 {% endblock %}
