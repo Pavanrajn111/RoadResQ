@@ -32,4 +32,29 @@ jobs:
 
       - name: Run pytest
         run: pytest
-# Flutter CI job will be enabled in Stage 7 when mobile/ is introduced.
+
+  flutter-tests:
+    name: Flutter Tests (Android Client)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          channel: "stable"
+          cache: true
+
+      - name: Install packages
+        run: flutter pub get
+
+      - name: Analyze & run tests
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test

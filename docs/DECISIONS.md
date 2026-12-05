@@ -9,3 +9,4 @@
 | DEC-005 | 2026-12-05 | Active Job Count | Store `active_job_count` and `max_active_jobs` (default 1) on `ProviderProfile` and update transactionally (`BEGIN IMMEDIATE` on SQLite; row/conditional locking on PostgreSQL), backed by consistency tests. | Confirmed |
 | DEC-006 | 2026-12-05 | Error Codes 403 vs 404 | Return `404` for unauthorized resource-ownership access (prevents ID enumeration) and `403` for general role/permission failures. | Confirmed |
 | DEC-007 | 2026-12-05 | PWA Scope at Stage 0 | `manifest.webmanifest` is linked from `base.html` as PWA preparation only; RoadResQ is not claimed as a full/offline PWA until a service worker is implemented and tested. | Confirmed |
+| DEC-008 | 2026-12-05 | Flutter Local SDK | Flutter SDK is not installed on the local development machine; `mobile/` is structured with explicit `fromJson`/`toJson` OpenAPI-aligned models and verified via GitHub Actions `flutter-tests` CI job. | Active |
