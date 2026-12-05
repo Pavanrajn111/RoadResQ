@@ -87,6 +87,19 @@ def _redirect_for_role(role: str):
     return redirect(url_for(_ROLE_HOME.get(role, "web.index")))
 
 
+@web_bp.get("/offline")
+def offline_page():
+    return render_template("offline.html")
+
+
+@web_bp.get("/sw.js")
+def service_worker():
+    resp = current_app.send_static_file("sw.js")
+    resp.headers["Content-Type"] = "application/javascript"
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 @web_bp.get("/")
 def index():
     user = get_current_user()
