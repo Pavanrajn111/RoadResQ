@@ -2,15 +2,15 @@
 {% block content %}
 <div class="card shadow-sm border-0">
   <div class="card-body p-4">
-    <h1 class="h4 mb-3">Audit Log (Latest 100, UTC)</h1>
+    <h1 class="h4 mb-3">Audit Log (Latest 100, IST)</h1>
     {% if logs %}
       <div class="table-responsive">
         <table class="table table-sm align-middle mb-0">
-          <thead><tr><th>Time (UTC)</th><th>Actor User</th><th>Action</th><th>Entity</th><th>Metadata</th></tr></thead>
+          <thead><tr><th>Time (IST)</th><th>Actor User</th><th>Action</th><th>Entity</th><th>Metadata</th></tr></thead>
           <tbody>
             {% for l in logs %}
               <tr>
-                <td class="small">{{ l.created_at }}</td>
+                <td class="small">{{ l.created_at | ist }}</td>
                 <td>#{{ l.actor_user_id }}</td>
                 <td><code>{{ l.action }}</code></td>
                 <td>{{ l.entity_type }} #{{ l.entity_id }}</td>

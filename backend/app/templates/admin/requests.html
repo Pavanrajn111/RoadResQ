@@ -6,16 +6,16 @@
     {% if requests_list %}
       <div class="table-responsive">
         <table class="table table-sm align-middle mb-0">
-          <thead><tr><th>Reference</th><th>PIN</th><th>Locality</th><th>Status</th><th>Provider ID</th><th>Created (UTC)</th></tr></thead>
+          <thead><tr><th>Reference</th><th>PIN</th><th>Locality</th><th>Status</th><th>Provider ID</th><th>Created (IST)</th></tr></thead>
           <tbody>
             {% for r in requests_list %}
               <tr>
                 <td><code>{{ r.reference_number }}</code></td>
                 <td>{{ r.pin_code }}</td>
                 <td>{{ r.locality }}</td>
-                <td><span class="badge bg-secondary">{{ r.status }}</span></td>
+                <td><span class="badge rr-status-badge bg-{{ 'success' if r.status == 'COMPLETED' else 'danger' if r.status == 'CANCELLED' else 'primary' if r.status in ['ACCEPTED', 'ON_THE_WAY', 'WORK_STARTED'] else 'secondary' }}">{{ '✓' if r.status == 'COMPLETED' else '✕' if r.status == 'CANCELLED' else '▶' if r.status in ['ACCEPTED', 'ON_THE_WAY', 'WORK_STARTED'] else '⏳' }} {{ r.status }}</span></td>
                 <td>{{ r.assigned_provider_id or "—" }}</td>
-                <td class="small">{{ r.created_at }}</td>
+                <td class="small">{{ r.created_at | ist }}</td>
               </tr>
             {% endfor %}
           </tbody>

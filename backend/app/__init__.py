@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import load_dotenv
 from flask import Flask, request
@@ -66,6 +68,26 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
             "csrf_token": get_csrf_token,
             "current_user": get_current_user(),
         }
+
+    @app.template_filter("ist")
+    def _format_ist(dt: datetime | None) -> str:
+        if dt is None:
+            return "—"
+        utc_dt = dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+        try:
+            tz = ZoneInfo(app.config.get("DISPLAY_TIMEZONE", "Asia/Kolkata"))
+        except ZoneInfoNotFoundError:
+            tz = timezone(timedelta(hours=5, minutes=30))
+        ist_dt = utc_dt.astimezone(tz)
+        return ist_dt.strftime("%d %b %Y, %I:%M %p IST")
+
+    @app.after_request
+    def _add_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=()")
+        return response
 
     register_error_handlers(app)
 
