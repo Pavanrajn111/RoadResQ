@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/api_exception.dart';
+import '../../core/ui/status_labels.dart';
 import '../../models/domain_models.dart';
 import '../../providers/app_providers.dart';
+import '../../widgets/request_timeline.dart';
+import '../../widgets/shared_states.dart';
 import '../../widgets/status_badge.dart';
 
 class RequestDetailScreen extends ConsumerStatefulWidget {
@@ -24,6 +27,9 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen>
   List<MatchedProviderModel> _matches = const [];
   String _matchMessage = '';
   List<QuotationModel> _quotations = const [];
+
+  String _sortBy = 'price';
+  final Set<int> _compareIds = <int>{};
 
   @override
   void initState() {
@@ -77,6 +83,13 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen>
           _loading = false;
         });
       }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error = 'Unable to load request details.';
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -97,22 +110,134 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen>
     }
   }
 
+  Future<bool> _confirmDialog(String title, String message, String confirmLabel) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Keep')),
+          ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(confirmLabel)),
+        ],
+      ),
+    );
+    return result == true;
+  }
+
+  Future<void> _showReviewDialog() async {
+    int selectedRating = 5;
+    final commentCtrl = TextEditingController();
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Rate Service'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(
+                  5,
+                  (i) => IconButton(
+                    icon: Icon(i < selectedRating ? Icons.star : Icons.star_border, color: Colors.amber),
+                    onPressed: () => setDialogState(() => selectedRating = i + 1),
+                  ),
+                ),
+              ),
+              TextField(
+                controller: commentCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Optional feedback'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+            ElevatedButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Submit')),
+          ],
+        ),
+      ),
+    );
+
+    if (submitted == true && _req != null) {
+      await _runAction(
+        () => ref.read(customerRepositoryProvider).submitReview(
+              requestId: _req!.id,
+              rating: selectedRating,
+              comment: commentCtrl.text.trim().isEmpty ? null : commentCtrl.text.trim(),
+            ),
+        'Review submitted!',
+      );
+    }
+  }
+
+  void _showComparisonSheet(List<MatchedProviderModel> selected) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Provider Comparison', style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            Row(
+              children: selected
+                  .map(
+                    (p) => Expanded(
+                      child: Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(p.businessName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 6),
+                              Text('Estimate: ₹${p.indicativeMinPrice ~/ 100}–₹${p.indicativeMaxPrice ~/ 100}'),
+                              const SizedBox(height: 4),
+                              Text(
+                                p.ratingAvg != null && p.ratingCount >= 3
+                                    ? 'Rating: ${p.ratingAvg!.toStringAsFixed(1)} (${p.ratingCount})'
+                                    : 'Rating: Not enough reviews',
+                              ),
+                              const SizedBox(height: 4),
+                              Text(p.whyMatches, style: Theme.of(ctx).textTheme.bodySmall),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final hasValidRatings = _matches.any((m) => m.ratingAvg != null && m.ratingCount >= 3);
+    final sortedMatches = [..._matches]..sort((a, b) {
+        if (_sortBy == 'rating' && hasValidRatings) {
+          return (b.ratingAvg ?? 0).compareTo(a.ratingAvg ?? 0);
+        }
+        return a.indicativeMinPrice.compareTo(b.indicativeMinPrice);
+      });
+
     return Scaffold(
       appBar: AppBar(title: Text(_req?.referenceNumber ?? 'Request Details')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Padding(
+              padding: EdgeInsets.all(16),
+              child: Column(children: [SkeletonCard(height: 130), SkeletonCard(height: 180)]),
+            )
           : _error != null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_error!),
-                      TextButton(onPressed: _load, child: const Text('Retry')),
-                    ],
-                  ),
-                )
+              ? ErrorRetryView(message: _error!, onRetry: _load)
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(
@@ -131,7 +256,12 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen>
                                   StatusBadge(status: _req!.status),
                                 ],
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 6),
+                              Text(
+                                StatusLabels.of(_req!.status).nextActionHint,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const Divider(height: 18),
                               Text('${_req!.locality} (${_req!.pinCode}) • ${_req!.landmark}'),
                               const SizedBox(height: 6),
                               Text(_req!.description),
@@ -140,10 +270,18 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen>
                                 OutlinedButton(
                                   onPressed: _busy
                                       ? null
-                                      : () => _runAction(
-                                            () => ref.read(customerRepositoryProvider).cancelRequest(_req!.id),
-                                            'Request cancelled.',
-                                          ),
+                                      : () async {
+                                          if (await _confirmDialog(
+                                            'Cancel request?',
+                                            'This will close your assistance request.',
+                                            'Cancel Request',
+                                          )) {
+                                            await _runAction(
+                                              () => ref.read(customerRepositoryProvider).cancelRequest(_req!.id),
+                                              'Request cancelled.',
+                                            );
+                                          }
+                                        },
                                   child: const Text('Cancel Request'),
                                 ),
                               ],
@@ -151,11 +289,41 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen>
                           ),
                         ),
                       ),
+                      const SizedBox(height: 12),
+                      RequestTimeline(currentStatus: _req!.status),
                       if (_req!.status == 'PENDING') ...[
                         const SizedBox(height: 16),
-                        Text('Eligible Providers', style: Theme.of(context).textTheme.titleMedium),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Eligible Providers', style: Theme.of(context).textTheme.titleMedium),
+                            if (_matches.length > 1)
+                              DropdownButton<String>(
+                                value: _sortBy,
+                                underline: const SizedBox.shrink(),
+                                items: [
+                                  const DropdownMenuItem(value: 'price', child: Text('Sort: Price')),
+                                  if (hasValidRatings) const DropdownMenuItem(value: 'rating', child: Text('Sort: Rating')),
+                                ],
+                                onChanged: (v) {
+                                  if (v != null) setState(() => _sortBy = v);
+                                },
+                              ),
+                          ],
+                        ),
+                        if (_compareIds.length == 2) ...[
+                          const SizedBox(height: 6),
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              final selected = sortedMatches.where((m) => _compareIds.contains(m.providerId)).toList();
+                              if (selected.length == 2) _showComparisonSheet(selected);
+                            },
+                            icon: const Icon(Icons.compare_arrows),
+                            label: const Text('Compare 2 Selected Providers'),
+                          ),
+                        ],
                         const SizedBox(height: 6),
-                        if (_matches.isEmpty)
+                        if (sortedMatches.isEmpty)
                           Card(
                             child: Padding(
                               padding: const EdgeInsets.all(16),
@@ -163,20 +331,40 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen>
                             ),
                           )
                         else
-                          ..._matches.map(
+                          ...sortedMatches.map(
                             (m) => Card(
                               child: Padding(
                                 padding: const EdgeInsets.all(14),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(m.businessName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                                    const SizedBox(height: 4),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text(m.businessName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                                        ),
+                                        if (sortedMatches.length > 1)
+                                          Checkbox(
+                                            value: _compareIds.contains(m.providerId),
+                                            onChanged: (checked) {
+                                              setState(() {
+                                                if (checked == true) {
+                                                  if (_compareIds.length >= 2) _compareIds.remove(_compareIds.first);
+                                                  _compareIds.add(m.providerId);
+                                                } else {
+                                                  _compareIds.remove(m.providerId);
+                                                }
+                                              });
+                                            },
+                                          ),
+                                      ],
+                                    ),
                                     Text(m.whyMatches, style: Theme.of(context).textTheme.bodySmall),
                                     const SizedBox(height: 6),
                                     Text(
-                                      'Estimate: ₹${m.indicativeMinPrice ~/ 100}–₹${m.indicativeMaxPrice ~/ 100}'
-                                      '${m.ratingAvg != null ? ' • Rating: ${m.ratingAvg!.toStringAsFixed(1)} (${m.ratingCount})' : ''}',
+                                      'Indicative estimate: ₹${m.indicativeMinPrice ~/ 100}–₹${m.indicativeMaxPrice ~/ 100}'
+                                      '${m.ratingAvg != null && m.ratingCount >= 3 ? ' • Rating: ${m.ratingAvg!.toStringAsFixed(1)} (${m.ratingCount})' : ''}',
                                     ),
                                     const SizedBox(height: 10),
                                     ElevatedButton(
@@ -238,13 +426,21 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen>
                                           child: OutlinedButton(
                                             onPressed: _busy
                                                 ? null
-                                                : () => _runAction(
-                                                      () => ref.read(customerRepositoryProvider).decideQuotation(
-                                                            requestId: _req!.id,
-                                                            decision: 'DECLINE',
-                                                          ),
-                                                      'Quotation declined.',
-                                                    ),
+                                                : () async {
+                                                    if (await _confirmDialog(
+                                                      'Decline quotation?',
+                                                      'The provider can revise the quotation or you may cancel the request.',
+                                                      'Decline',
+                                                    )) {
+                                                      await _runAction(
+                                                        () => ref.read(customerRepositoryProvider).decideQuotation(
+                                                              requestId: _req!.id,
+                                                              decision: 'DECLINE',
+                                                            ),
+                                                        'Quotation declined.',
+                                                      );
+                                                    }
+                                                  },
                                             child: const Text('Decline'),
                                           ),
                                         ),
@@ -260,20 +456,9 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen>
                       if (_req!.status == 'COMPLETED') ...[
                         const SizedBox(height: 16),
                         ElevatedButton.icon(
-                          onPressed: _busy
-                              ? null
-                              : () async {
-                                  await _runAction(
-                                    () => ref.read(customerRepositoryProvider).submitReview(
-                                          requestId: _req!.id,
-                                          rating: 5,
-                                          comment: 'Completed via RoadResQ Android',
-                                        ),
-                                    'Review submitted!',
-                                  );
-                                },
+                          onPressed: _busy ? null : _showReviewDialog,
                           icon: const Icon(Icons.star_outline),
-                          label: const Text('Submit 5-Star Review'),
+                          label: const Text('Rate & Review Service'),
                         ),
                       ],
                     ],

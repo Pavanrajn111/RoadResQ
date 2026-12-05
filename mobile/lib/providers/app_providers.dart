@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/network/api_client.dart';
@@ -9,6 +10,8 @@ import '../repositories/notification_repository.dart';
 import '../repositories/provider_repository.dart';
 
 final tokenStorageProvider = Provider<TokenStorage>((ref) => const TokenStorage());
+
+final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
 
 final authStateProvider = StateNotifierProvider<AuthNotifier, AsyncValue<UserModel?>>((ref) {
   final storage = ref.watch(tokenStorageProvider);

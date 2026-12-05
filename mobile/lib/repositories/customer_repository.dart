@@ -21,6 +21,33 @@ class CustomerRepository {
     });
   }
 
+  Future<Map<String, dynamic>> getMyProfile() async {
+    return _client.guard(() async {
+      final resp = await _client.dio.get<Map<String, dynamic>>('/me');
+      return resp.data!;
+    });
+  }
+
+  Future<Map<String, dynamic>> updateMyProfile({
+    String? name,
+    String? phone,
+    String? preferredArea,
+    String? emergencyContact,
+  }) async {
+    return _client.guard(() async {
+      final resp = await _client.dio.put<Map<String, dynamic>>(
+        '/me',
+        data: {
+          if (name != null) 'name': name.trim(),
+          if (phone != null) 'phone': phone.trim(),
+          if (preferredArea != null) 'preferred_area': preferredArea.trim(),
+          if (emergencyContact != null) 'emergency_contact': emergencyContact.trim(),
+        },
+      );
+      return resp.data!;
+    });
+  }
+
   Future<List<VehicleModel>> listVehicles() async {
     return _client.guard(() async {
       final resp = await _client.dio.get<Map<String, dynamic>>('/vehicles');

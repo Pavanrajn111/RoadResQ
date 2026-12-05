@@ -65,5 +65,5 @@
 - [x] **U5** – Admin Web Experience
 - [x] **U6** – In-App Notifications (Backend, Web & Mobile)
 - [x] **U7** – Minimal Backend Additions & Privacy Hardening
-- [ ] **U8** – Flutter Android Upgrade
+- [x] **U8** – Flutter Android Upgrade
 - [ ] **U9** – Accessibility, PWA, Performance & Final QA

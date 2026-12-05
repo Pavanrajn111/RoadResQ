@@ -3,15 +3,16 @@ import 'package:go_router/go_router.dart';
 
 import '../providers/app_providers.dart';
 import '../screens/customer/breakdown_wizard_screen.dart';
-import '../screens/customer/customer_home_screen.dart';
+import '../screens/customer/customer_shell_screen.dart';
 import '../screens/customer/request_detail_screen.dart';
 import '../screens/customer/vehicle_list_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/notifications_screen.dart';
 import '../screens/onboarding_screen.dart';
-import '../screens/provider/provider_home_screen.dart';
+import '../screens/profile_screen.dart';
 import '../screens/provider/provider_requests_screen.dart';
 import '../screens/provider/provider_services_areas_screen.dart';
+import '../screens/provider/provider_shell_screen.dart';
 import '../screens/register_screen.dart';
 import '../screens/role_home_placeholder.dart';
 import '../screens/splash_screen.dart';
@@ -47,10 +48,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, __) {
           final user = ref.read(authStateProvider).valueOrNull!;
           if (user.role == 'CUSTOMER') {
-            return CustomerHomeScreen(user: user);
+            return CustomerShellScreen(user: user);
           }
           if (user.role == 'PROVIDER') {
-            return ProviderHomeScreen(user: user);
+            return ProviderShellScreen(user: user);
           }
           return RoleHomePlaceholder(user: user);
         },
@@ -67,6 +68,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/provider/requests', builder: (_, __) => const ProviderRequestsScreen()),
       GoRoute(path: '/provider/services', builder: (_, __) => const ProviderServicesAreasScreen()),
       GoRoute(path: '/notifications', builder: (_, __) => const NotificationsScreen()),
+      GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen()),
     ],
   );
 });
