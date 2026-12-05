@@ -133,6 +133,9 @@
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="rrProfileMenu">
                   <li><span class="dropdown-item-text small text-muted">Role: {{ current_user.role }}</span></li>
+                  {% if current_user.role == 'CUSTOMER' %}
+                    <li><a class="dropdown-item" href="{{ url_for('web.customer_profile') }}"><i class="bi bi-person me-1" aria-hidden="true"></i>My Profile</a></li>
+                  {% endif %}
                   <li><hr class="dropdown-divider" /></li>
                   <li>
                     <form method="post" action="{{ url_for('web.logout') }}">

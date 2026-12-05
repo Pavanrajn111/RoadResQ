@@ -57,7 +57,10 @@ from app.services.requests_service import (
     create_vehicle,
     deactivate_vehicle,
     get_authorized_request,
+    get_or_create_customer_profile,
     get_owned_vehicle,
+    update_customer_profile,
+    update_vehicle,
 )
 from app.services.uploads import resolve_photo_path
 from app.services.validators import (
@@ -219,6 +222,7 @@ def customer_dashboard():
     vehicles = (
         db.session.query(Vehicle)
         .filter(Vehicle.customer_id == user.id, Vehicle.is_active.is_(True))
+        .order_by(Vehicle.id.asc())
         .all()
     )
     recent_requests = (
@@ -228,11 +232,52 @@ def customer_dashboard():
         .limit(5)
         .all()
     )
+    active_request = next(
+        (r for r in recent_requests if r.status in {"PENDING", "ACCEPTED", "ON_THE_WAY", "WORK_STARTED"}),
+        None,
+    )
+    active_history = []
+    if active_request is not None:
+        active_history = (
+            db.session.query(RequestStatusHistory)
+            .filter(RequestStatusHistory.request_id == active_request.id)
+            .order_by(RequestStatusHistory.created_at.asc())
+            .all()
+        )
     return render_template(
         "dashboards/customer.html",
         page_title="Customer Dashboard — RoadResQ",
         vehicles=vehicles,
         recent_requests=recent_requests,
+        active_request=active_request,
+        active_history=active_history,
+    )
+
+
+@web_bp.route("/customer/profile", methods=["GET", "POST"])
+@require_role("CUSTOMER")
+def customer_profile():
+    user = get_current_user()
+    assert user is not None
+    profile = get_or_create_customer_profile(user.id)
+
+    if request.method == "POST":
+        try:
+            _, profile = update_customer_profile(
+                user,
+                name=request.form.get("name"),
+                phone=request.form.get("phone"),
+                preferred_area=request.form.get("preferred_area"),
+            )
+            flash("Profile updated.", "success")
+        except AppError as err:
+            flash(err.message, "danger")
+        return redirect(url_for("web.customer_profile"))
+
+    return render_template(
+        "customer/profile.html",
+        page_title="My Profile — RoadResQ",
+        profile=profile,
     )
 
 
@@ -249,10 +294,15 @@ def customer_vehicles():
                 payload = validate_vehicle_payload(request.form.to_dict())
                 create_vehicle(customer_id=user.id, **payload)
                 flash("Vehicle added.", "success")
+            elif action == "edit":
+                v = get_owned_vehicle(int(request.form["vehicle_id"]), user)
+                payload = validate_vehicle_payload(request.form.to_dict())
+                update_vehicle(v, **payload)
+                flash("Vehicle updated.", "success")
             elif action == "delete":
                 v = get_owned_vehicle(int(request.form["vehicle_id"]), user)
                 deactivate_vehicle(v)
-                flash("Vehicle removed.", "info")
+                flash("Vehicle deactivated.", "info")
         except (AppError, ValueError) as err:
             flash(err.message if isinstance(err, AppError) else "Invalid input.", "danger")
         return redirect(url_for("web.customer_vehicles"))
@@ -260,7 +310,7 @@ def customer_vehicles():
     vehicles = (
         db.session.query(Vehicle)
         .filter(Vehicle.customer_id == user.id, Vehicle.is_active.is_(True))
-        .order_by(Vehicle.id.desc())
+        .order_by(Vehicle.id.asc())
         .all()
     )
     return render_template("customer/vehicles.html", page_title="My Vehicles — RoadResQ", vehicles=vehicles)
@@ -327,16 +377,20 @@ def customer_request_new():
 def customer_requests():
     user = get_current_user()
     assert user is not None
-    requests_list = (
-        db.session.query(BreakdownRequest)
-        .filter(BreakdownRequest.customer_id == user.id)
-        .order_by(BreakdownRequest.created_at.desc())
-        .all()
-    )
+    status_filter = (request.args.get("filter") or "all").lower()
+    query = db.session.query(BreakdownRequest).filter(BreakdownRequest.customer_id == user.id)
+    if status_filter == "active":
+        query = query.filter(BreakdownRequest.status.in_(["PENDING", "ACCEPTED", "ON_THE_WAY", "WORK_STARTED"]))
+    elif status_filter == "completed":
+        query = query.filter(BreakdownRequest.status == "COMPLETED")
+    elif status_filter == "cancelled":
+        query = query.filter(BreakdownRequest.status == "CANCELLED")
+    requests_list = query.order_by(BreakdownRequest.created_at.desc()).all()
     return render_template(
         "customer/requests.html",
         page_title="My Requests — RoadResQ",
         requests_list=requests_list,
+        status_filter=status_filter,
     )
 
 
@@ -405,18 +459,39 @@ def customer_request_detail(request_id: int):
         .all()
     )
     review = db.session.query(Review).filter(Review.request_id == req.id).first()
-    has_active_offer = any(a.outcome == "OFFERED" for a in attempts)
+    assigned_provider = (
+        db.session.get(ProviderProfile, req.assigned_provider_id)
+        if req.assigned_provider_id is not None
+        else None
+    )
+    assigned_provider_user = (
+        db.session.get(User, assigned_provider.user_id)
+        if assigned_provider is not None and req.status in {"ACCEPTED", "ON_THE_WAY", "WORK_STARTED", "COMPLETED"}
+        else None
+    )
+    active_attempt = next((a for a in attempts if a.outcome == "OFFERED"), None)
+    has_active_offer = active_attempt is not None
+    sort_by = (request.args.get("sort") or "price").lower()
     matches = find_matching_providers(req) if (req.status == "PENDING" and not has_active_offer) else []
+    if sort_by == "rating" and matches:
+        matches = sorted(
+            matches,
+            key=lambda m: (-(m["rating_avg"] or -1.0), m["indicative_min_price"]),
+        )
     return render_template(
         "customer/request_detail.html",
         page_title=f"Request {req.reference_number} — RoadResQ",
         req=req,
         attempts=attempts,
+        active_attempt=active_attempt,
         quotations=quotations,
         history=history,
         review=review,
+        assigned_provider=assigned_provider,
+        assigned_provider_user=assigned_provider_user,
         has_active_offer=has_active_offer,
         matches=matches,
+        sort_by=sort_by,
     )
 
 

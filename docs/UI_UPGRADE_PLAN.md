@@ -60,7 +60,7 @@
 ## 4. Stage-Wise Checklist
 - [x] **U1** – Design System, Self-Hosted Vendor Assets, Base Layout, Jinja Components & `/dev/styleguide`
 - [x] **U2** – Public Pages, Authentication & Help
-- [ ] **U3** – Customer Web Experience
+- [x] **U3** – Customer Web Experience
 - [ ] **U4** – Provider Web Experience
 - [ ] **U5** – Admin Web Experience
 - [ ] **U6** – In-App Notifications (Backend, Web & Mobile)

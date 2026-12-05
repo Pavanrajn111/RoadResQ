@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "components/_macros.html" import form_field, page_header %}
+
+{% block content %}
+  {{ page_header("Customer Profile", "Update your contact details and preferred Bengaluru area.") }}
+
+  <div class="row justify-content-center">
+    <div class="col-lg-6">
+      <div class="card">
+        <div class="card-body p-4">
+          <form method="post" action="{{ url_for('web.customer_profile') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            {{ form_field("name", "Full Name", current_user.name, required=True) }}
+            {{ form_field("phone", "Phone Number", current_user.phone, type="tel", required=True) }}
+            {{ form_field("preferred_area", "Preferred Area (optional)", profile.preferred_area or "", placeholder="e.g. Indiranagar, Bengaluru") }}
+            <button type="submit" class="btn rr-btn-primary w-100" data-loading-text="Saving...">Save Profile</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

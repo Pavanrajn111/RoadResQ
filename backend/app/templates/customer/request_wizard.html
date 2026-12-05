@@ -1,85 +1,234 @@
 {% extends "base.html" %}
+{% from "components/_macros.html" import empty_state, page_header %}
+
 {% block content %}
-<div class="card shadow-sm border-0">
-  <div class="card-body p-4">
-    <h1 class="h4 mb-3">Request Roadside Assistance</h1>
+  {{ page_header("Request Roadside Assistance", "Follow the 4 guided steps below. All prices shown afterward are estimates.") }}
 
-    {% if error_message %}
-      <div class="alert alert-danger" role="alert">{{ error_message }}</div>
-    {% endif %}
+  {% if error_message %}
+    <div class="alert alert-danger d-flex align-items-center gap-2" role="alert">
+      <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+      <span>{{ error_message }}</span>
+    </div>
+  {% endif %}
 
-    {% if not vehicles %}
-      <div class="alert alert-warning">
-        You need at least one saved vehicle before submitting a request.
-        <a href="{{ url_for('web.customer_vehicles') }}" class="alert-link">Add a vehicle</a>.
+  {% if not vehicles %}
+    {{ empty_state("Add a Vehicle First", "You need at least one saved two-wheeler or four-wheeler before submitting a breakdown request.", "bi-car-front", url_for('web.customer_vehicles'), "Add Vehicle") }}
+  {% else %}
+    {# Step Progress Indicator #}
+    <div class="card mb-4">
+      <div class="card-body py-3">
+        <div class="progress mb-2" style="height: 8px;" role="progressbar" aria-label="Wizard progress">
+          <div id="wizardProgressBar" class="progress-bar bg-warning" style="width: 25%;"></div>
+        </div>
+        <div class="d-flex justify-content-between small fw-semibold text-center">
+          <span class="rr-step-label text-primary" data-step="1">1. Vehicle</span>
+          <span class="rr-step-label text-muted" data-step="2">2. Service &amp; Location</span>
+          <span class="rr-step-label text-muted" data-step="3">3. Issue &amp; Photo</span>
+          <span class="rr-step-label text-muted" data-step="4">4. Review</span>
+        </div>
       </div>
-    {% else %}
-      <form method="post" action="{{ url_for('web.customer_request_new') }}" enctype="multipart/form-data" id="wizardForm">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-        <input type="hidden" name="idempotency_key" value="{{ idempotency_key | default('') }}" />
+    </div>
 
-        <div class="mb-3">
-          <label for="vehicle_id" class="form-label">1. Select Vehicle</label>
-          <select class="form-select" id="vehicle_id" name="vehicle_id" required>
+    {% set pre_v = (form_data.get('vehicle_id') or request.args.get('vehicle_id') or vehicles[0].id) | int %}
+    {% set pre_c = (form_data.get('category_id') or request.args.get('category_id') or (categories[0].id if categories else 0)) | int %}
+    {% set pre_pin = form_data.get('pin_code') or request.args.get('pin_code', '') %}
+    {% set pre_loc = form_data.get('locality') or request.args.get('locality', '') %}
+
+    <form method="post" action="{{ url_for('web.customer_request_new') }}" enctype="multipart/form-data" id="wizardForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="idempotency_key" value="{{ idempotency_key | default('') }}" />
+
+      {# Step 1: Vehicle #}
+      <div class="card wizard-step" data-step="1">
+        <div class="card-body p-4">
+          <h2 class="h5 fw-bold mb-3">Step 1: Select Your Vehicle</h2>
+          <div class="row g-3 mb-4">
             {% for v in vehicles %}
-              <option value="{{ v.id }}">{{ v.make }} {{ v.model }} ({{ v.registration_number }})</option>
+              <div class="col-md-6">
+                <input type="radio" class="btn-check" name="vehicle_id" id="veh{{ v.id }}" value="{{ v.id }}" data-label="{{ v.make }} {{ v.model }} ({{ v.registration_number }})" {% if v.id == pre_v %}checked{% endif %} />
+                <label class="btn btn-outline-primary w-100 text-start p-3" for="veh{{ v.id }}">
+                  <i class="bi {{ 'bi-bicycle' if v.vehicle_type == 'TWO_WHEELER' else 'bi-car-front-fill' }} fs-4 me-2" aria-hidden="true"></i>
+                  <strong>{{ v.make }} {{ v.model }}</strong>
+                  <span class="d-block small text-muted">{{ v.registration_number }}</span>
+                </label>
+              </div>
             {% endfor %}
-          </select>
-        </div>
-
-        <div class="row g-3 mb-3">
-          <div class="col-md-6">
-            <label for="category_id" class="form-label">2. Service Category</label>
-            <select class="form-select" id="category_id" name="category_id" required>
-              {% for c in categories %}
-                <option value="{{ c.id }}">{{ c.name }}</option>
-              {% endfor %}
-            </select>
           </div>
-          <div class="col-md-6">
-            <label for="pin_code" class="form-label">PIN Code (6 digits)</label>
-            <input type="text" maxlength="6" class="form-control" id="pin_code" name="pin_code" value="{{ form_data.get('pin_code', '') }}" placeholder="560038" required />
+          <div class="d-flex justify-content-end">
+            <button type="button" class="btn rr-btn-primary wizard-next">Next: Service &amp; Location <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
           </div>
         </div>
+      </div>
 
-        <div class="row g-3 mb-3">
-          <div class="col-md-6">
-            <label for="locality" class="form-label">Locality / Area</label>
-            <input type="text" class="form-control" id="locality" name="locality" value="{{ form_data.get('locality', '') }}" placeholder="Indiranagar" required />
+      {# Step 2: Service & Location #}
+      <div class="card wizard-step d-none" data-step="2">
+        <div class="card-body p-4">
+          <h2 class="h5 fw-bold mb-3">Step 2: Service Category &amp; Location</h2>
+          <div class="row g-2 mb-3">
+            {% for c in categories %}
+              <div class="col-md-6">
+                <input type="radio" class="btn-check" name="category_id" id="cat{{ c.id }}" value="{{ c.id }}" data-label="{{ c.name }}" {% if c.id == pre_c %}checked{% endif %} />
+                <label class="btn btn-outline-primary w-100 text-start p-3" for="cat{{ c.id }}">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <strong>{{ c.name }}</strong>
+                    {% if c.requires_quotation %}
+                      <span class="badge bg-info-subtle text-info-emphasis">Quotation Required</span>
+                    {% endif %}
+                  </div>
+                  <span class="d-block small text-muted">{{ c.description }}</span>
+                </label>
+              </div>
+            {% endfor %}
           </div>
-          <div class="col-md-6">
-            <label for="landmark" class="form-label">Nearest Landmark</label>
-            <input type="text" class="form-control" id="landmark" name="landmark" value="{{ form_data.get('landmark', '') }}" placeholder="Near Metro Station" required />
+
+          <div class="row g-3 mb-4">
+            <div class="col-md-4">
+              <label for="pin_code" class="form-label fw-semibold">6-Digit PIN Code</label>
+              <input type="text" maxlength="6" inputmode="numeric" class="form-control" id="pin_code" name="pin_code" value="{{ pre_pin }}" placeholder="560038" required />
+            </div>
+            <div class="col-md-4">
+              <label for="locality" class="form-label fw-semibold">Locality / Area</label>
+              <input type="text" class="form-control" id="locality" name="locality" value="{{ pre_loc }}" placeholder="Indiranagar" required />
+            </div>
+            <div class="col-md-4">
+              <label for="landmark" class="form-label fw-semibold">Nearest Landmark</label>
+              <input type="text" class="form-control" id="landmark" name="landmark" value="{{ form_data.get('landmark', '') }}" placeholder="Near Metro Station" required />
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-between">
+            <button type="button" class="btn btn-outline-secondary wizard-prev"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back</button>
+            <button type="button" class="btn rr-btn-primary wizard-next">Next: Issue &amp; Photo <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
           </div>
         </div>
+      </div>
 
-        <div class="mb-3">
-          <label for="description" class="form-label">3. Problem Description</label>
-          <textarea class="form-control" id="description" name="description" rows="3" required>{{ form_data.get('description', '') }}</textarea>
+      {# Step 3: Issue & Optional Photo #}
+      <div class="card wizard-step d-none" data-step="3">
+        <div class="card-body p-4">
+          <h2 class="h5 fw-bold mb-3">Step 3: Describe the Problem &amp; Optional Photo</h2>
+
+          <div class="mb-2 small text-muted">Common problem quick-fill:</div>
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            {% for suggestion in ["Rear tyre punctured", "Vehicle will not start / dead battery", "Engine overheating or warning light", "Out of fuel on roadside", "Needs towing to workshop"] %}
+              <button type="button" class="btn btn-outline-secondary btn-sm rr-problem-chip" data-text="{{ suggestion }}">
+                + {{ suggestion }}
+              </button>
+            {% endfor %}
+          </div>
+
+          <div class="mb-3">
+            <label for="description" class="form-label fw-semibold">Problem Description</label>
+            <textarea class="form-control" id="description" name="description" rows="3" placeholder="Describe the issue clearly..." required>{{ form_data.get('description', '') }}</textarea>
+          </div>
+
+          <div class="mb-4">
+            <label for="photo" class="form-label fw-semibold">Optional Photo (JPG/PNG/WEBP, max 5 MB)</label>
+            <input type="file" class="form-control" id="photo" name="photo" accept="image/jpeg,image/png,image/webp" />
+            <div id="photoPreviewWrap" class="mt-2 d-none">
+              <img id="photoPreviewImg" src="#" alt="Selected breakdown preview" class="img-fluid rounded border" style="max-height: 180px;" />
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-between">
+            <button type="button" class="btn btn-outline-secondary wizard-prev"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back</button>
+            <button type="button" class="btn rr-btn-primary wizard-next">Review Request <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
+          </div>
         </div>
+      </div>
 
-        <div class="mb-3">
-          <label for="photo" class="form-label">Optional Photo (JPG/PNG/WEBP, max 5 MB)</label>
-          <input type="file" class="form-control" id="photo" name="photo" accept="image/jpeg,image/png,image/webp" />
+      {# Step 4: Review & Confirm #}
+      <div class="card wizard-step d-none" data-step="4">
+        <div class="card-body p-4">
+          <h2 class="h5 fw-bold mb-3">Step 4: Review &amp; Confirm</h2>
+          <dl class="row mb-4">
+            <dt class="col-sm-3">Vehicle</dt>
+            <dd class="col-sm-9" id="revVehicle">—</dd>
+            <dt class="col-sm-3">Service</dt>
+            <dd class="col-sm-9" id="revCategory">—</dd>
+            <dt class="col-sm-3">Location</dt>
+            <dd class="col-sm-9" id="revLocation">—</dd>
+            <dt class="col-sm-3">Description</dt>
+            <dd class="col-sm-9" id="revDesc">—</dd>
+            <dt class="col-sm-3">Photo</dt>
+            <dd class="col-sm-9" id="revPhoto">None</dd>
+          </dl>
+          <div class="d-flex justify-content-between">
+            <button type="button" class="btn btn-outline-secondary wizard-prev"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back</button>
+            <button type="submit" class="btn rr-btn-primary" id="submitBtn" data-loading-text="Submitting request...">
+              Confirm &amp; Submit Request
+            </button>
+          </div>
         </div>
-
-        <button type="submit" class="btn rr-btn-primary" id="submitBtn">Confirm &amp; Submit Request</button>
-      </form>
-    {% endif %}
-  </div>
-</div>
+      </div>
+    </form>
+  {% endif %}
 {% endblock %}
+
 {% block scripts %}
 <script>
-  const form = document.getElementById('wizardForm');
-  if (form) {
-    form.addEventListener('submit', function () {
-      const btn = document.getElementById('submitBtn');
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Submitting...';
+  (function () {
+    const steps = Array.from(document.querySelectorAll(".wizard-step"));
+    if (!steps.length) return;
+    let current = 1;
+
+    function showStep(n) {
+      current = n;
+      steps.forEach((el) => el.classList.toggle("d-none", Number(el.dataset.step) !== n));
+      const bar = document.getElementById("wizardProgressBar");
+      if (bar) bar.style.width = (n * 25) + "%";
+      document.querySelectorAll(".rr-step-label").forEach((lbl) => {
+        const s = Number(lbl.dataset.step);
+        lbl.classList.toggle("text-primary", s <= n);
+        lbl.classList.toggle("text-muted", s > n);
+      });
+      if (n === 4) {
+        const vEl = document.querySelector('input[name="vehicle_id"]:checked');
+        const cEl = document.querySelector('input[name="category_id"]:checked');
+        document.getElementById("revVehicle").textContent = vEl ? vEl.dataset.label : "—";
+        document.getElementById("revCategory").textContent = cEl ? cEl.dataset.label : "—";
+        const pin = document.getElementById("pin_code")?.value || "";
+        const loc = document.getElementById("locality")?.value || "";
+        const lnd = document.getElementById("landmark")?.value || "";
+        document.getElementById("revLocation").textContent = `${loc} (${pin}) — ${lnd}`;
+        document.getElementById("revDesc").textContent = document.getElementById("description")?.value || "—";
+        const photoInput = document.getElementById("photo");
+        document.getElementById("revPhoto").textContent =
+          photoInput && photoInput.files && photoInput.files[0] ? photoInput.files[0].name : "None";
       }
+    }
+
+    document.querySelectorAll(".wizard-next").forEach((btn) =>
+      btn.addEventListener("click", () => showStep(Math.min(4, current + 1)))
+    );
+    document.querySelectorAll(".wizard-prev").forEach((btn) =>
+      btn.addEventListener("click", () => showStep(Math.max(1, current - 1)))
+    );
+
+    document.querySelectorAll(".rr-problem-chip").forEach((chip) => {
+      chip.addEventListener("click", function () {
+        const ta = document.getElementById("description");
+        if (!ta) return;
+        const txt = chip.getAttribute("data-text") || "";
+        ta.value = ta.value.trim() ? ta.value.trim() + ". " + txt : txt;
+      });
     });
-  }
+
+    const photoInput = document.getElementById("photo");
+    if (photoInput) {
+      photoInput.addEventListener("change", function () {
+        const wrap = document.getElementById("photoPreviewWrap");
+        const img = document.getElementById("photoPreviewImg");
+        if (photoInput.files && photoInput.files[0] && wrap && img) {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            img.src = e.target.result;
+            wrap.classList.remove("d-none");
+          };
+          reader.readAsDataURL(photoInput.files[0]);
+        }
+      });
+    }
+  })();
 </script>
 {% endblock %}
