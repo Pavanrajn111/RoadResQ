@@ -81,6 +81,7 @@ class ProviderProfile(db.Model):
     max_active_jobs: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     rating_avg: Mapped[float | None] = mapped_column(Float, nullable=True)
     rating_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0", index=True)
     verification_note: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
@@ -108,6 +109,7 @@ class ProviderProfile(db.Model):
             "max_active_jobs": self.max_active_jobs,
             "rating_avg": self.rating_avg,
             "rating_count": self.rating_count,
+            "is_demo": self.is_demo,
             "verification_note": self.verification_note,
         }
 

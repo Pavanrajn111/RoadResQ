@@ -116,19 +116,49 @@
       <div>
         <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
           <h3 class="h6 fw-bold mb-0">{{ provider.business_name }}</h3>
-          {{ status_chip('APPROVED') }}
+          {% if provider.is_demo %}
+            <span class="badge bg-warning text-dark">Demo Provider</span>
+          {% else %}
+            {{ status_chip('APPROVED') }}
+          {% endif %}
         </div>
-        {% if provider.why_matches %}
+        {% if provider.address %}
+          <p class="small text-muted mb-1">
+            <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ provider.address }}
+          </p>
+        {% endif %}
+        {% if provider.description %}
+          <p class="small mb-2">{{ provider.description }}</p>
+        {% elif provider.why_matches %}
           <p class="small text-muted mb-2">{{ provider.why_matches }}</p>
         {% endif %}
-        <p class="mb-2 fw-semibold">
+        <div class="small text-muted mb-2">
+          {% if provider.category_name %}<span>{{ provider.category_name }}</span> · {% endif %}
+          <span class="text-success fw-semibold">{{ provider.availability_label or 'Available' }}</span>
+          {% if provider.experience_label %} · <span>{{ provider.experience_label }}</span>{% endif %}
+        </div>
+        <p class="mb-1 fw-semibold">
           {{ format_paise_range(provider.indicative_min_price, provider.indicative_max_price) }}
         </p>
+        <p class="small text-muted mb-2">Estimated price — final amount confirmed through quotation.</p>
         {% if provider.rating_avg is not none %}
-          <p class="small mb-3">
+          <p class="small mb-2">
             <i class="bi bi-star-fill text-warning" aria-hidden="true"></i>
-            {{ "%.1f"|format(provider.rating_avg) }} ({{ provider.rating_count }} reviews)
+            {{ "%.1f"|format(provider.rating_avg) }} ({{ provider.rating_count }} {% if provider.is_demo %}demo {% endif %}reviews)
           </p>
+        {% endif %}
+        {% if provider.sample_reviews %}
+          <details class="small mb-3">
+            <summary class="text-primary" style="cursor: pointer;">View Details &amp; Sample Reviews</summary>
+            <div class="mt-2 p-2 rounded bg-body-tertiary border">
+              <div class="fw-semibold mb-1">Sample Demo Reviews (fictional)</div>
+              <ul class="mb-0 ps-3">
+                {% for rev in provider.sample_reviews %}
+                  <li>{{ rev }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </details>
         {% endif %}
       </div>
       {% if select_url %}
@@ -137,7 +167,7 @@
           <input type="hidden" name="action" value="select_provider" />
           <input type="hidden" name="provider_id" value="{{ provider.provider_id }}" />
           <button type="submit" class="btn rr-btn-primary w-100" data-loading-text="Sending offer...">
-            Choose Provider
+            {% if provider.is_demo %}Select This Shop{% else %}Choose Provider{% endif %}
           </button>
         </form>
       {% endif %}

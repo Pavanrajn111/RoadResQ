@@ -15,6 +15,7 @@ from app.models.provider import ProviderArea, ProviderProfile, ProviderService
 from app.models.request import BreakdownRequest, ProviderAttempt, RequestStatusHistory
 from app.models.user import User
 from app.services.audit import log_audit
+from app.services.demo_providers import is_demo_provider_mode_enabled
 from app.services.idempotency import check_idempotency, compute_request_hash, store_idempotency
 from app.services.notifications import create_notification
 
@@ -50,6 +51,8 @@ def expire_overdue_attempts(
 
 
 def _is_provider_eligible_for_request(provider: ProviderProfile, req: BreakdownRequest) -> bool:
+    if provider.is_demo and not is_demo_provider_mode_enabled():
+        return False
     if provider.verification_status != "APPROVED":
         return False
     if provider.availability_status != "AVAILABLE":
@@ -68,6 +71,9 @@ def _is_provider_eligible_for_request(provider: ProviderProfile, req: BreakdownR
     )
     if not has_service:
         return False
+    if provider.is_demo:
+        # Demo providers cover any requested PIN dynamically when DEMO_PROVIDER_MODE is enabled.
+        return True
     has_area = (
         db.session.query(ProviderArea.id)
         .filter(
@@ -149,6 +155,8 @@ def select_provider_for_request(
         )
 
     now = _utcnow()
+    if provider.is_demo:
+        req.is_demo = True
     timeout_mins = int(current_app.config.get("PROVIDER_RESPONSE_TIMEOUT_MINUTES", 10))
     attempt = ProviderAttempt(
         request_id=req.id,

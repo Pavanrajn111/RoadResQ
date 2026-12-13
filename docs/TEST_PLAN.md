@@ -1,6 +1,6 @@
 # RoadResQ — Test Plan & Traceability Matrix
 
-**Backend Test Suite:** `backend/tests/` (`pytest`, 61 automated tests passing, 0 warnings)
+**Backend Test Suite:** `backend/tests/` (`pytest`, 64 automated tests passing, 0 warnings)
 **Mobile Test Suite:** `mobile/test/` (`flutter test`, 5 test files; executed in GitHub Actions CI)
 
 ---
@@ -35,3 +35,4 @@
 | Mobile UI & Models | OpenAPI model parsing, `ApiException`, `SafetyNoticeCard`, `StatusBadge` | `mobile/test/api_error_and_models_test.dart`, `mobile/test/stage8_flows_test.dart`, `mobile/test/u6_notifications_test.dart`, `mobile/test/u8_ui_upgrade_test.dart` |
 | Web UI, PWA & Notifications | Design system, public/help, customer/provider/admin web, notifications, PWA | `test_u1_design_system.py`, `test_u2_public_auth_help.py`, `test_u3_customer_web.py`, `test_u4_provider_web.py`, `test_u5_admin_web.py`, `test_u6_notifications.py`, `test_u7_backend_additions.py`, `test_u9_pwa_accessibility.py` |
 | Deep Audit Regressions | Matching exclusions, itemized decimal quotations, reviews, pre-acceptance privacy, complaint/request notifications | `test_final_audit_regressions.py::test_matching_edge_cases_and_real_empty_behavior`, `test_final_audit_regressions.py::test_quotations_reviews_privacy_and_complaint_notifications` |
+| Demo Provider Mode | Hybrid matching priority, stable location generation, production guard, full demo lifecycle, analytics isolation, reset | `test_demo_providers.py::test_production_rejects_unapproved_demo_provider_mode`, `test_demo_providers.py::test_hybrid_matching_priority_stability_and_disabled_mode`, `test_demo_providers.py::test_full_demo_provider_end_to_end_workflow_and_isolation` |

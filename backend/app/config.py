@@ -48,6 +48,13 @@ class BaseConfig:
     )
     MAX_ACTIVE_JOBS_DEFAULT = int(os.environ.get("MAX_ACTIVE_JOBS_DEFAULT", "1"))
     ALLOW_PROVIDER_OR_ADMIN_CANCEL_AFTER_ACCEPT = True
+    DEMO_PROVIDER_MODE = (
+        os.environ.get("DEMO_PROVIDER_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
+    )
+    ALLOW_DEMO_MODE_IN_PRODUCTION = (
+        os.environ.get("ALLOW_DEMO_MODE_IN_PRODUCTION", "false").strip().lower()
+        in {"1", "true", "yes", "on"}
+    )
 
     # Upload Security (Stage 3)
     UPLOAD_FOLDER = str(BASE_DIR / "uploads")

@@ -128,21 +128,27 @@ class BreakdownRequestModel {
 class MatchedProviderModel {
   final int providerId;
   final String businessName;
+  final String? address;
   final int indicativeMinPrice;
   final int indicativeMaxPrice;
   final bool isEstimate;
+  final bool isDemo;
   final double? ratingAvg;
   final int ratingCount;
+  final String? availabilityLabel;
   final String whyMatches;
 
   const MatchedProviderModel({
     required this.providerId,
     required this.businessName,
+    this.address,
     required this.indicativeMinPrice,
     required this.indicativeMaxPrice,
     required this.isEstimate,
+    this.isDemo = false,
     this.ratingAvg,
     required this.ratingCount,
+    this.availabilityLabel,
     required this.whyMatches,
   });
 
@@ -150,11 +156,14 @@ class MatchedProviderModel {
     return MatchedProviderModel(
       providerId: (json['provider_id'] as num).toInt(),
       businessName: json['business_name'] as String,
+      address: json['address'] as String?,
       indicativeMinPrice: (json['indicative_min_price'] as num).toInt(),
       indicativeMaxPrice: (json['indicative_max_price'] as num).toInt(),
       isEstimate: json['is_estimate'] as bool? ?? true,
+      isDemo: json['is_demo'] as bool? ?? false,
       ratingAvg: (json['rating_avg'] as num?)?.toDouble(),
       ratingCount: (json['rating_count'] as num?)?.toInt() ?? 0,
+      availabilityLabel: json['availability_label'] as String?,
       whyMatches: json['why_matches'] as String,
     );
   }

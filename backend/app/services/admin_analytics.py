@@ -16,6 +16,7 @@ def get_request_analytics() -> dict:
             BreakdownRequest.pin_code,
             func.count(BreakdownRequest.id),
         )
+        .filter(BreakdownRequest.is_demo.is_(False))
         .group_by(BreakdownRequest.locality, BreakdownRequest.pin_code)
         .order_by(func.count(BreakdownRequest.id).desc())
         .limit(10)
@@ -24,13 +25,16 @@ def get_request_analytics() -> dict:
     by_category = (
         db.session.query(ServiceCategory.name, func.count(BreakdownRequest.id))
         .join(BreakdownRequest, BreakdownRequest.category_id == ServiceCategory.id)
+        .filter(BreakdownRequest.is_demo.is_(False))
         .group_by(ServiceCategory.id, ServiceCategory.name)
         .order_by(func.count(BreakdownRequest.id).desc())
         .all()
     )
     response_samples = (
         db.session.query(ProviderAttempt.offered_at, ProviderAttempt.responded_at)
+        .join(BreakdownRequest, BreakdownRequest.id == ProviderAttempt.request_id)
         .filter(
+            BreakdownRequest.is_demo.is_(False),
             ProviderAttempt.outcome == "ACCEPTED",
             ProviderAttempt.responded_at.is_not(None),
         )

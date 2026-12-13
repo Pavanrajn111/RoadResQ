@@ -68,6 +68,10 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
             or parsed_public_url.fragment
         ):
             raise RuntimeError("PUBLIC_BASE_URL must be a trusted HTTPS origin in production.")
+        if app.config.get("DEMO_PROVIDER_MODE") and not app.config.get("ALLOW_DEMO_MODE_IN_PRODUCTION"):
+            raise RuntimeError(
+                "DEMO_PROVIDER_MODE cannot be enabled in production without ALLOW_DEMO_MODE_IN_PRODUCTION=true."
+            )
 
     # Ensure instance and private upload directories exist
     Path(app.instance_path).mkdir(parents=True, exist_ok=True)

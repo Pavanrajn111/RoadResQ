@@ -50,6 +50,9 @@
           <dt class="col-sm-3">Assigned Provider</dt>
           <dd class="col-sm-9">
             <strong>{{ assigned_provider.business_name }}</strong>
+            {% if assigned_provider.is_demo %}
+              <span class="badge bg-warning text-dark ms-1">Demo Provider</span>
+            {% endif %}
             · Contact: <a href="tel:{{ assigned_provider_user.phone }}">{{ assigned_provider_user.phone }}</a>
             <a class="btn btn-success btn-sm ms-2" href="https://wa.me/{{ assigned_provider_user.phone|replace('+', '')|replace(' ', '') }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
           </dd>
@@ -116,6 +119,12 @@
             </span>
           </div>
         {% elif matches %}
+          {% if is_demo_mode and demo_disclaimer %}
+            <div class="alert alert-warning d-flex align-items-center gap-2 mb-3" role="note">
+              <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+              <span class="small fw-semibold">{{ demo_disclaimer }}</span>
+            </div>
+          {% endif %}
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h2 class="h5 fw-bold mb-0">Choose an Eligible Provider ({{ matches|length }})</h2>
             <div class="d-flex flex-wrap align-items-center gap-2">
@@ -174,6 +183,10 @@
                       data-name="{{ m.business_name }}"
                       data-price="{{ format_paise_range(m.indicative_min_price, m.indicative_max_price) }}"
                       data-rating="{{ '%.1f (%d reviews)'|format(m.rating_avg, m.rating_count) if m.rating_avg is not none else 'Not enough reviews yet' }}"
+                      data-location="{{ m.address or (m.locality ~ ' (' ~ m.pin_code ~ ')') }}"
+                      data-category="{{ m.category_name or req.category.name }}"
+                      data-availability="{{ m.availability_label or 'Available' }}"
+                      data-demo="{{ 'Demo Provider (Sample)' if m.is_demo else 'Verified Provider' }}"
                       data-why="{{ m.why_matches }}"
                     />
                     <label class="form-check-label small text-muted" for="cmp{{ m.provider_id }}">Compare</label>
@@ -393,6 +406,10 @@
         [
           ["Estimate", a.dataset.price, b.dataset.price],
           ["Rating", a.dataset.rating, b.dataset.rating],
+          ["Location", a.dataset.location, b.dataset.location],
+          ["Service", a.dataset.category, b.dataset.category],
+          ["Availability", a.dataset.availability, b.dataset.availability],
+          ["Status", a.dataset.demo, b.dataset.demo],
           ["Match Reason", a.dataset.why, b.dataset.why],
         ].forEach((values) => {
           const row = body.insertRow();

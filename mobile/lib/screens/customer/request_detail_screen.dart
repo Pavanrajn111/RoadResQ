@@ -259,6 +259,18 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen>
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(p.businessName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                              if (p.isDemo)
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    'Demo Provider (Sample)',
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.orange),
+                                  ),
+                                ),
+                              if (p.address != null && p.address!.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(p.address!, style: Theme.of(ctx).textTheme.bodySmall),
+                              ],
                               const SizedBox(height: 6),
                               Text('Estimate: ₹${p.indicativeMinPrice ~/ 100}–₹${p.indicativeMaxPrice ~/ 100}'),
                               const SizedBox(height: 4),

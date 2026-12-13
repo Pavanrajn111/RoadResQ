@@ -47,7 +47,8 @@ from app.services.passwords import (
     reset_password,
 )
 from app.services.availability import set_provider_availability
-from app.services.matching import find_matching_providers
+from app.services.demo_providers import DEMO_DISCLAIMER
+from app.services.matching import find_matching_providers, find_matching_providers_for_request
 from app.services.quotations import decide_quotation, submit_quotation
 from app.services.reviews import submit_review
 from app.services.status_machine import transition_request_status, withdraw_assignment
@@ -669,7 +670,10 @@ def customer_request_detail(request_id: int):
     active_attempt = next((a for a in attempts if a.outcome == "OFFERED"), None)
     has_active_offer = active_attempt is not None
     sort_by = (request.args.get("sort") or "price").lower()
-    matches = find_matching_providers(req) if (req.status == "PENDING" and not has_active_offer) else []
+    if req.status == "PENDING" and not has_active_offer:
+        matches, used_demo = find_matching_providers_for_request(req)
+    else:
+        matches, used_demo = [], False
     if sort_by == "rating" and matches:
         matches = sorted(
             matches,
@@ -688,6 +692,8 @@ def customer_request_detail(request_id: int):
         assigned_provider_user=assigned_provider_user,
         has_active_offer=has_active_offer,
         matches=matches,
+        is_demo_mode=used_demo,
+        demo_disclaimer=DEMO_DISCLAIMER if used_demo else None,
         sort_by=sort_by,
     )
 
@@ -1406,18 +1412,46 @@ def admin_users():
     )
 
 
-@web_bp.get("/admin/providers")
+@web_bp.route("/admin/providers", methods=["GET", "POST"])
 @require_role("ADMIN")
 def admin_providers():
+    admin = get_current_user()
+    assert admin is not None
+    if request.method == "POST" and request.form.get("action") == "reset_demo":
+        from app.services.audit import log_audit
+        from app.services.demo_providers import reset_demo_data
+
+        counts = reset_demo_data()
+        log_audit(
+            actor_user_id=admin.id,
+            action="DEMO_DATA_RESET",
+            entity_type="DemoProvider",
+            entity_id=None,
+            metadata=counts,
+            commit=True,
+        )
+        flash(
+            f"Demo data reset ({counts['deleted_demo_requests']} demo request(s), "
+            f"{counts['deleted_demo_providers']} demo provider(s) removed).",
+            "info",
+        )
+        return redirect(url_for("web.admin_providers"))
+
     q = (request.args.get("q") or "").strip()
     status_filter = (request.args.get("status") or "ALL").upper()
+    demo_filter = (request.args.get("demo") or "ALL").upper()
     page = request.args.get("page", default=1, type=int) or 1
     query = db.session.query(ProviderProfile)
     if status_filter in {"PENDING_VERIFICATION", "APPROVED", "REJECTED", "SUSPENDED"}:
         query = query.filter(ProviderProfile.verification_status == status_filter)
+    if demo_filter == "REAL":
+        query = query.filter(ProviderProfile.is_demo.is_(False))
+    elif demo_filter == "DEMO":
+        query = query.filter(ProviderProfile.is_demo.is_(True))
     if q:
         query = query.filter(ProviderProfile.business_name.ilike(f"%{q}%"))
     pagination = db.paginate(query.order_by(ProviderProfile.id.desc()).statement, page=max(1, page), per_page=20, error_out=False)
+    has_demo_records = db.session.query(ProviderProfile.id).filter(ProviderProfile.is_demo.is_(True)).first() is not None
     return render_template(
         "admin/providers.html",
         page_title="Provider Management — RoadResQ",
@@ -1425,6 +1459,8 @@ def admin_providers():
         pagination=pagination,
         q=q,
         status_filter=status_filter,
+        demo_filter=demo_filter,
+        has_demo_records=has_demo_records,
     )
 
 
@@ -1500,10 +1536,15 @@ def admin_audit():
 def admin_requests():
     q = (request.args.get("q") or "").strip()
     status_filter = (request.args.get("status") or "ALL").upper()
+    demo_filter = (request.args.get("demo") or "ALL").upper()
     page = request.args.get("page", default=1, type=int) or 1
     query = db.session.query(BreakdownRequest)
     if status_filter in {"PENDING", "ACCEPTED", "ON_THE_WAY", "WORK_STARTED", "COMPLETED", "CANCELLED"}:
         query = query.filter(BreakdownRequest.status == status_filter)
+    if demo_filter == "REAL":
+        query = query.filter(BreakdownRequest.is_demo.is_(False))
+    elif demo_filter == "DEMO":
+        query = query.filter(BreakdownRequest.is_demo.is_(True))
     if q:
         query = query.filter(
             (BreakdownRequest.reference_number.ilike(f"%{q}%"))
@@ -1523,6 +1564,7 @@ def admin_requests():
         pagination=pagination,
         q=q,
         status_filter=status_filter,
+        demo_filter=demo_filter,
     )
 
 

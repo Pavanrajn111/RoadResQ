@@ -7,7 +7,7 @@
 ---
 
 ## 1. Actual Project Status
-RoadResQ's Flask backend, SQLite/Alembic database schema (`62fa1c4d2e90 (head)`), and Bootstrap 5 PWA web application are functional, secure, and verified by **61 passing automated backend tests (0 warnings)**. The Flutter Android client (`mobile/lib/`, 5 test files under `mobile/test/`) is statically complete and wired to GitHub Actions CI (`.github/workflows/ci.yml`), but could not be compiled or executed locally because the Flutter and Android SDKs are not installed on this Windows host.
+RoadResQ's Flask backend, SQLite/Alembic database schema (`a7c9e21b4f08 (head)`), and Bootstrap 5 PWA web application are functional, secure, and verified by **64 passing automated backend tests (0 warnings)**. The Flutter Android client (`mobile/lib/`, 5 test files under `mobile/test/`) is statically complete and wired to GitHub Actions CI (`.github/workflows/ci.yml`), but could not be compiled or executed locally because the Flutter and Android SDKs are not installed on this Windows host.
 
 ## 2. Verified Completed Features
 - **Auth & Session Security:** Registration (admin self-registration blocked), Argon2id hashing, 15m JWT, rotating `RefreshSession` with reuse family revocation, one-time password reset + `auth_version` invalidation, CSRF protection, login rate limiting.
@@ -31,8 +31,8 @@ See [SECURITY_AUDIT.md](SECURITY_AUDIT.md):
 
 ## 5. Backend Test Results
 - **Command:** `backend\.venv\Scripts\python.exe -m pytest backend/tests -v --tb=short`
-- **Result:** **`61 passed in 24.18s`** (`0` failures, `0` skipped, `0` warnings).
-- **Fresh Migration Check:** `flask --app run:app db upgrade` on a clean SQLite database exited with code `0` (`62fa1c4d2e90 (head)`).
+- **Result:** **`64 passed in 75.42s`** (`0` failures, `0` skipped, `0` warnings).
+- **Fresh Migration Check:** `flask --app run:app db upgrade` on a clean SQLite database exited with code `0` (`a7c9e21b4f08 (head)`).
 
 ## 6. Flutter Test Results
 - **Status:** **Not executed locally** (Flutter SDK not installed on this Windows host).

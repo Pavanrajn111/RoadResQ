@@ -6,11 +6,11 @@
 
   <form method="get" class="card mb-4">
     <div class="card-body row g-2 align-items-end">
-      <div class="col-md-5">
+      <div class="col-md-4">
         <label for="q" class="form-label small fw-semibold">Search Business Name</label>
         <input type="search" id="q" name="q" value="{{ q }}" class="form-control" placeholder="Workshop name..." />
       </div>
-      <div class="col-md-4">
+      <div class="col-md-3">
         <label for="status" class="form-label small fw-semibold">Verification Status</label>
         <select id="status" name="status" class="form-select">
           {% for st in ['ALL', 'PENDING_VERIFICATION', 'APPROVED', 'REJECTED', 'SUSPENDED'] %}
@@ -21,10 +21,28 @@
         </select>
       </div>
       <div class="col-md-3">
+        <label for="demo" class="form-label small fw-semibold">Record Type</label>
+        <select id="demo" name="demo" class="form-select">
+          <option value="ALL" {% if demo_filter == 'ALL' %}selected{% endif %}>All Providers</option>
+          <option value="REAL" {% if demo_filter == 'REAL' %}selected{% endif %}>Real Providers Only</option>
+          <option value="DEMO" {% if demo_filter == 'DEMO' %}selected{% endif %}>Demo Providers Only</option>
+        </select>
+      </div>
+      <div class="col-md-2">
         <button type="submit" class="btn rr-btn-primary w-100">Filter</button>
       </div>
     </div>
   </form>
+
+  {% if has_demo_records %}
+    <div class="d-flex justify-content-end mb-3">
+      <form method="post" action="{{ url_for('web.admin_providers') }}" data-confirm="Remove all demo requests and demo provider accounts? Real providers and requests will not be affected.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="reset_demo" />
+        <button type="submit" class="btn btn-outline-danger btn-sm">Reset Demo Data</button>
+      </form>
+    </div>
+  {% endif %}
 
   {% if providers %}
     <div class="row g-3">
@@ -34,7 +52,12 @@
             <div class="card-body">
               <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                 <div>
-                  <h2 class="h6 fw-bold mb-1">{{ p.business_name }}</h2>
+                  <h2 class="h6 fw-bold mb-1">
+                    {{ p.business_name }}
+                    {% if p.is_demo %}
+                      <span class="badge bg-warning text-dark ms-1">Demo</span>
+                    {% endif %}
+                  </h2>
                   <div class="small text-muted">{{ p.address }}</div>
                 </div>
                 {{ status_chip(p.verification_status) }}

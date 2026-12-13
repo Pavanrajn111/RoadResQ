@@ -320,6 +320,8 @@ Shared REST API for the RoadResQ Web and Android clients. Updated before impleme
 - **Parameters:**
   - `category_id` (query, required=True)
   - `pin_code` (query, required=True)
+  - `locality` (query, required=False)
+  - `landmark` (query, required=False)
 - **Responses:**
   - `200`: Matching verified and available providers with estimates (`MatchListResponse`)
   - `422`: Invalid category_id or pin_code (`ErrorResponse`)
@@ -897,19 +899,28 @@ Shared REST API for the RoadResQ Web and Android clients. Updated before impleme
 |---|---|---|---|
 | `provider_id` | `integer` | Yes |  |
 | `business_name` | `string` | Yes |  |
+| `address` | `string` | No |  |
 | `locality` | `string` | No |  |
 | `pin_code` | `string` | No |  |
+| `category_name` | `string` | No |  |
 | `indicative_min_price` | `integer` | Yes |  |
 | `indicative_max_price` | `integer` | Yes |  |
 | `is_estimate` | `boolean` | Yes | e.g. `True` |
+| `is_demo` | `boolean` | No | e.g. `False` |
 | `rating_avg` | `number (nullable)` | No |  |
 | `rating_count` | `integer` | No |  |
+| `description` | `string` | No |  |
+| `experience_label` | `string` | No |  |
+| `availability_label` | `string` | No |  |
+| `sample_reviews` | `array` | No |  |
 | `why_matches` | `string` | Yes |  |
 
 ### `MatchListResponse`
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `items` | `array` | Yes |  |
+| `is_demo_mode` | `boolean` | No | e.g. `False` |
+| `disclaimer` | `string (nullable)` | No |  |
 | `message` | `string` | Yes |  |
 
 ### `SelectProviderRequest`

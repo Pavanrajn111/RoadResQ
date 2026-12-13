@@ -46,5 +46,6 @@ python scripts/gen_api_docs.py
 - [Database Design](docs/DATABASE.md)
 - [Test Plan](docs/TEST_PLAN.md)
 - [Deployment](docs/DEPLOYMENT.md)
+- [Demo Provider Mode](docs/DEMO_PROVIDER_MODE.md)
 - [Decisions Log](docs/DECISIONS.md)
 - [Team Roles](docs/TEAM.md)

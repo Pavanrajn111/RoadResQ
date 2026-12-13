@@ -114,6 +114,7 @@ class BreakdownRequest(db.Model):
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, default="PENDING", index=True
     )
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0", index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, index=True
     )
@@ -138,6 +139,7 @@ class BreakdownRequest(db.Model):
             "has_photo": bool(self.photo_path),
             "assigned_provider_id": self.assigned_provider_id,
             "status": self.status,
+            "is_demo": self.is_demo,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }

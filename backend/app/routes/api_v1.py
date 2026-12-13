@@ -36,7 +36,11 @@ from app.services.authz import get_current_user, require_auth, require_role
 from app.services.audit import log_audit
 from app.services.admin_analytics import get_request_analytics
 from app.services.availability import set_provider_availability
-from app.services.matching import find_matching_providers, find_matching_providers_for_criteria
+from app.services.demo_providers import DEMO_DISCLAIMER
+from app.services.matching import (
+    find_hybrid_providers,
+    find_matching_providers_for_request,
+)
 from app.services.quotations import decide_quotation, submit_quotation
 from app.services.passwords import (
     build_password_reset_link,
@@ -724,6 +728,8 @@ def get_request_photo(request_id: int):
 def preview_matching_providers():
     raw_cat = request.args.get("category_id")
     pin_code = (request.args.get("pin_code") or "").strip()
+    locality = (request.args.get("locality") or "").strip()
+    landmark = (request.args.get("landmark") or "").strip()
     try:
         category_id = int(raw_cat)  # type: ignore[arg-type]
     except (TypeError, ValueError) as exc:
@@ -740,13 +746,24 @@ def preview_matching_providers():
             422,
             {"pin_code": ["PIN code must be a valid 6-digit number."]},
         )
-    matches = find_matching_providers_for_criteria(category_id=category_id, pin_code=pin_code)
-    msg = (
-        f"Found {len(matches)} verified provider(s) for PIN {pin_code}."
-        if matches
-        else f"No verified providers currently match this service in PIN {pin_code}. You can still submit your request and check back shortly."
+    matches, used_demo = find_hybrid_providers(
+        category_id=category_id,
+        pin_code=pin_code,
+        locality=locality,
+        landmark=landmark,
     )
-    return jsonify({"items": matches, "message": msg}), 200
+    if used_demo:
+        msg = f"Demo Mode: showing {len(matches)} sample mechanic shop(s) for {locality or f'PIN {pin_code}'}."
+    elif matches:
+        msg = f"Found {len(matches)} verified provider(s) for PIN {pin_code}."
+    else:
+        msg = f"No verified providers currently match this service in PIN {pin_code}. You can still submit your request and check back shortly."
+    return jsonify({
+        "items": matches,
+        "is_demo_mode": used_demo,
+        "disclaimer": DEMO_DISCLAIMER if used_demo else None,
+        "message": msg,
+    }), 200
 
 
 @api_v1_bp.get("/requests/<int:request_id>/matches")
@@ -757,14 +774,20 @@ def get_request_matches(request_id: int):
     expire_overdue_attempts(request_id=request_id)
     req = get_authorized_request(request_id, user)
     if req.status != "PENDING":
-        return jsonify({"items": [], "message": "Matching is only available while request is PENDING."}), 200
-    matches = find_matching_providers(req)
-    msg = (
-        f"Found {len(matches)} eligible provider(s). Prices shown are estimates."
-        if matches
-        else "No verified providers currently match this service and PIN code. Try again shortly."
-    )
-    return jsonify({"items": matches, "message": msg}), 200
+        return jsonify({"items": [], "is_demo_mode": False, "disclaimer": None, "message": "Matching is only available while request is PENDING."}), 200
+    matches, used_demo = find_matching_providers_for_request(req)
+    if used_demo:
+        msg = f"Demo Mode: showing {len(matches)} sample mechanic shop(s) for {req.locality} ({req.pin_code})."
+    elif matches:
+        msg = f"Found {len(matches)} eligible provider(s). Prices shown are estimates."
+    else:
+        msg = "No verified providers currently match this service and PIN code. Try again shortly."
+    return jsonify({
+        "items": matches,
+        "is_demo_mode": used_demo,
+        "disclaimer": DEMO_DISCLAIMER if used_demo else None,
+        "message": msg,
+    }), 200
 
 
 @api_v1_bp.post("/requests/<int:request_id>/select-provider")

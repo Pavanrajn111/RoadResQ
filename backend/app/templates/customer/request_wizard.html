@@ -165,9 +165,19 @@
                   <h3 class="h6 fw-bold mb-0"><i class="bi bi-wrench-adjustable-circle me-1" aria-hidden="true"></i>Nearby Mechanics &amp; Repair Shops</h3>
                   <div class="small text-muted" id="nearbyProvidersStatus">Enter a 6-digit PIN and service category to see nearby providers.</div>
                 </div>
-                <button type="button" class="btn btn-outline-secondary btn-sm" id="refreshProvidersBtn">
-                  <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh
-                </button>
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" id="wizCompareBtn" class="btn btn-outline-primary btn-sm" disabled data-bs-toggle="modal" data-bs-target="#wizCompareModal">
+                    Compare Selected (0/2)
+                  </button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm" id="refreshProvidersBtn">
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh
+                  </button>
+                </div>
+              </div>
+
+              <div id="demoModeBanner" class="alert alert-warning d-none align-items-center gap-2 py-2 mb-3" role="note">
+                <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+                <span class="small fw-semibold" id="demoModeBannerText"></span>
               </div>
 
               <div class="row g-2 mb-3 align-items-end">
@@ -251,6 +261,19 @@
         </div>
       </div>
     </form>
+
+    {# Wizard Side-by-Side Comparison Modal (up to 2) #}
+    <div class="modal fade" id="wizCompareModal" tabindex="-1" aria-labelledby="wizCompareModalTitle" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 class="modal-title h5" id="wizCompareModalTitle">Compare Shops</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body" id="wizCompareBody"></div>
+        </div>
+      </div>
+    </div>
   {% endif %}
 {% endblock %}
 
@@ -299,9 +322,7 @@
           (p) => String(p.provider_id) === String(selectedPreviewId || prefId)
         );
         document.getElementById("revProvider").textContent = prefMatch
-          ? prefMatch.is_demo_preview
-            ? `${prefMatch.business_name} (Selected for inquiry)`
-            : `${prefMatch.business_name} (Auto-send offer on submit)`
+          ? `${prefMatch.business_name}${prefMatch.is_demo ? " (Demo Provider — Auto-send offer)" : " (Auto-send offer on submit)"}`
           : "Choose after submitting";
       }
     }
@@ -394,6 +415,48 @@
         return;
       }
 
+      let compareIds = new Set();
+      const wizCompareBtn = document.getElementById("wizCompareBtn");
+      const wizCompareBody = document.getElementById("wizCompareBody");
+
+      function updateWizCompareModal() {
+        const selected = cachedProviders.filter((p) => compareIds.has(String(p.provider_id)));
+        if (wizCompareBtn) {
+          wizCompareBtn.disabled = selected.length < 2;
+          wizCompareBtn.textContent = `Compare Selected (${selected.length}/2)`;
+        }
+        if (wizCompareBody && selected.length === 2) {
+          const [a, b] = selected;
+          const wrapper = document.createElement("div");
+          wrapper.className = "table-responsive";
+          const table = document.createElement("table");
+          table.className = "table table-bordered mb-0";
+          const head = table.createTHead().insertRow();
+          ["Attribute", a.business_name, b.business_name].forEach((val) => {
+            const th = document.createElement("th");
+            th.textContent = val || "";
+            head.appendChild(th);
+          });
+          const tbody = table.createTBody();
+          [
+            ["Estimate", `${formatInr(a.indicative_min_price)}–${formatInr(a.indicative_max_price)}`, `${formatInr(b.indicative_min_price)}–${formatInr(b.indicative_max_price)}`],
+            ["Rating", a.rating_avg != null ? `${a.rating_avg.toFixed(1)} (${a.rating_count} reviews)` : "New", b.rating_avg != null ? `${b.rating_avg.toFixed(1)} (${b.rating_count} reviews)` : "New"],
+            ["Address", a.address || a.locality || "", b.address || b.locality || ""],
+            ["Service", a.category_name || "", b.category_name || ""],
+            ["Availability", a.availability_label || "Available", b.availability_label || "Available"],
+            ["Status", a.is_demo ? "Demo Provider (Sample)" : "Verified Provider", b.is_demo ? "Demo Provider (Sample)" : "Verified Provider"],
+          ].forEach((rowVals) => {
+            const row = tbody.insertRow();
+            rowVals.forEach((val) => {
+              const td = row.insertCell();
+              td.textContent = val || "";
+            });
+          });
+          wrapper.appendChild(table);
+          wizCompareBody.replaceChildren(wrapper);
+        }
+      }
+
       const selectedId = selectedPreviewId || (prefProviderInput ? prefProviderInput.value : "");
       filtered.forEach((p) => {
         const col = document.createElement("div");
@@ -405,67 +468,165 @@
         body.className = "card-body p-3 d-flex flex-column justify-content-between";
 
         const top = document.createElement("div");
+
+        const headerRow = document.createElement("div");
+        headerRow.className = "d-flex justify-content-between align-items-start gap-2 mb-1";
         const title = document.createElement("div");
         title.className = "fw-bold";
         title.textContent = p.business_name;
+        const badge = document.createElement("span");
+        badge.className = p.is_demo ? "badge bg-warning text-dark" : "badge bg-success-subtle text-success-emphasis";
+        badge.textContent = p.is_demo ? "Demo Provider" : "Verified";
+        headerRow.appendChild(title);
+        headerRow.appendChild(badge);
+
+        const addrEl = document.createElement("div");
+        addrEl.className = "small text-muted mb-1";
+        addrEl.textContent = p.address || `${p.locality || ""} (${p.pin_code || ""})`;
+
         const meta = document.createElement("div");
         meta.className = "small text-muted mb-1";
-        meta.textContent = `${p.locality || ""} · ${p.rating_avg != null ? `${p.rating_avg.toFixed(1)}★ (${p.rating_count} reviews)` : "New provider"}`;
+        meta.textContent = `${p.category_name || ""} · ${p.availability_label || "Available"} · ${p.rating_avg != null ? `${p.rating_avg.toFixed(1)}★ (${p.rating_count} ${p.is_demo ? "demo " : ""}reviews)` : "New provider"}`;
+
         const price = document.createElement("div");
-        price.className = "small fw-semibold mb-2";
+        price.className = "small fw-semibold";
         price.textContent = `Estimate ${formatInr(p.indicative_min_price)}–${formatInr(p.indicative_max_price)}`;
-        top.appendChild(title);
+        const priceNote = document.createElement("div");
+        priceNote.className = "small text-muted mb-2";
+        priceNote.textContent = "Estimated price — final amount confirmed through quotation.";
+
+        top.appendChild(headerRow);
+        top.appendChild(addrEl);
         top.appendChild(meta);
         top.appendChild(price);
+        top.appendChild(priceNote);
+
+        if (p.description || (Array.isArray(p.sample_reviews) && p.sample_reviews.length)) {
+          const details = document.createElement("details");
+          details.className = "small mb-2";
+          const summary = document.createElement("summary");
+          summary.className = "text-primary";
+          summary.style.cursor = "pointer";
+          summary.textContent = "View Details";
+          details.appendChild(summary);
+          const detailBox = document.createElement("div");
+          detailBox.className = "mt-1 p-2 rounded bg-body-tertiary border";
+          if (p.description) {
+            const descP = document.createElement("div");
+            descP.className = "mb-1";
+            descP.textContent = `${p.description}${p.experience_label ? ` (${p.experience_label})` : ""}`;
+            detailBox.appendChild(descP);
+          }
+          if (Array.isArray(p.sample_reviews) && p.sample_reviews.length) {
+            const ul = document.createElement("ul");
+            ul.className = "mb-0 ps-3";
+            p.sample_reviews.forEach((rv) => {
+              const li = document.createElement("li");
+              li.textContent = rv;
+              ul.appendChild(li);
+            });
+            detailBox.appendChild(ul);
+          }
+          details.appendChild(detailBox);
+          top.appendChild(details);
+        }
+
+        const actionsWrap = document.createElement("div");
+        actionsWrap.className = "d-flex flex-column gap-2 mt-2";
+
+        const cmpWrap = document.createElement("div");
+        cmpWrap.className = "form-check mb-0";
+        const cmpInput = document.createElement("input");
+        cmpInput.type = "checkbox";
+        cmpInput.className = "form-check-input";
+        cmpInput.id = `wizCmp${p.provider_id}`;
+        cmpInput.checked = compareIds.has(String(p.provider_id));
+        cmpInput.addEventListener("change", () => {
+          const pid = String(p.provider_id);
+          if (cmpInput.checked) {
+            if (compareIds.size >= 2) {
+              const first = compareIds.values().next().value;
+              compareIds.delete(first);
+              const firstEl = document.getElementById(`wizCmp${first}`);
+              if (firstEl) firstEl.checked = false;
+            }
+            compareIds.add(pid);
+          } else {
+            compareIds.delete(pid);
+          }
+          updateWizCompareModal();
+        });
+        const cmpLabel = document.createElement("label");
+        cmpLabel.className = "form-check-label small text-muted";
+        cmpLabel.setAttribute("for", cmpInput.id);
+        cmpLabel.textContent = "Compare";
+        cmpWrap.appendChild(cmpInput);
+        cmpWrap.appendChild(cmpLabel);
 
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = isSelected ? "btn btn-primary btn-sm w-100" : "btn btn-outline-primary btn-sm w-100";
-        btn.textContent = isSelected ? "Selected (Click to clear)" : "Pre-select Shop";
+        btn.textContent = isSelected ? "Selected (Click to clear)" : "Select This Shop";
         btn.addEventListener("click", () => {
           if (isSelected) {
             selectedPreviewId = "";
             if (prefProviderInput) prefProviderInput.value = "";
           } else {
             selectedPreviewId = String(p.provider_id);
-            if (prefProviderInput) {
-              prefProviderInput.value = p.is_demo_preview ? "" : String(p.provider_id);
-            }
+            if (prefProviderInput) prefProviderInput.value = String(p.provider_id);
           }
           renderNearbyProviders();
         });
 
+        actionsWrap.appendChild(cmpWrap);
+        actionsWrap.appendChild(btn);
         body.appendChild(top);
-        body.appendChild(btn);
+        body.appendChild(actionsWrap);
         card.appendChild(body);
         col.appendChild(card);
         providersListEl.appendChild(col);
       });
+      updateWizCompareModal();
     }
 
     async function fetchNearbyProviders() {
       const catEl = document.querySelector('input[name="category_id"]:checked');
       const pinVal = (document.getElementById("pin_code")?.value || "").trim();
       const locVal = (document.getElementById("locality")?.value || "").trim();
+      const lndVal = (document.getElementById("landmark")?.value || "").trim();
+      const demoBanner = document.getElementById("demoModeBanner");
+      const demoBannerText = document.getElementById("demoModeBannerText");
       if (!catEl || !/^\d{6}$/.test(pinVal)) {
         cachedProviders = [];
-        if (providersStatusEl) providersStatusEl.textContent = "Enter a valid 6-digit PIN and service category in Step 2 to see nearby providers.";
+        if (demoBanner) demoBanner.classList.add("d-none");
+        if (providersStatusEl) providersStatusEl.textContent = "Enter a valid 6-digit PIN and service category to see nearby providers.";
         if (providersListEl) providersListEl.replaceChildren();
         return;
       }
-      if (providersStatusEl) providersStatusEl.textContent = "Searching nearby verified mechanics & repair shops...";
+      if (providersStatusEl) providersStatusEl.textContent = "Searching nearby mechanics & repair shops...";
       try {
         const res = await fetch(
-          `/api/v1/providers/match-preview?category_id=${encodeURIComponent(catEl.value)}&pin_code=${encodeURIComponent(pinVal)}&locality=${encodeURIComponent(locVal)}`,
+          `/api/v1/providers/match-preview?category_id=${encodeURIComponent(catEl.value)}&pin_code=${encodeURIComponent(pinVal)}&locality=${encodeURIComponent(locVal)}&landmark=${encodeURIComponent(lndVal)}`,
           { credentials: "same-origin" }
         );
         if (!res.ok) throw new Error("Preview failed");
         const data = await res.json();
         cachedProviders = Array.isArray(data.items) ? data.items : [];
+        if (demoBanner && demoBannerText) {
+          if (data.is_demo_mode && data.disclaimer) {
+            demoBannerText.textContent = data.disclaimer;
+            demoBanner.classList.remove("d-none");
+            demoBanner.classList.add("d-flex");
+          } else {
+            demoBanner.classList.add("d-none");
+            demoBanner.classList.remove("d-flex");
+          }
+        }
         if (providersStatusEl) providersStatusEl.textContent = data.message || `Found ${cachedProviders.length} provider(s).`;
         renderNearbyProviders();
       } catch (_) {
         cachedProviders = [];
+        if (demoBanner) demoBanner.classList.add("d-none");
         if (providersStatusEl) providersStatusEl.textContent = "Could not load nearby preview right now. You can still submit and choose a provider afterward.";
         if (providersListEl) providersListEl.replaceChildren();
       }

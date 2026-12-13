@@ -33,3 +33,11 @@
   - `git grep -n -E "https?://cdn\.|unpkg\.com|jsdelivr\.net" backend/app/templates/` -> **0 matches** (zero external CDN dependencies).
   - `backend\.venv\Scripts\python.exe -m pytest backend/tests -v --tb=short` -> **`61 passed in 24.18s`** (0 warnings), including `test_final_audit_regressions.py` covering `REQUEST_SUBMITTED` & `COMPLAINT_UPDATED` notifications, matching exclusions, itemized decimal quotations, review validation/aggregation, and pre-acceptance privacy.
   - Created `docs/SECURITY_AUDIT.md` (0 Critical, 0 High) and `docs/FINAL_RELEASE_READINESS_REPORT.md`.
+
+## Demo Provider Mode (`DEMO_PROVIDER_MODE`) — Completed
+- **Changes:**
+  - Added `DEMO_PROVIDER_MODE` and `ALLOW_DEMO_MODE_IN_PRODUCTION` config flags (`backend/app/config.py`) with production startup guard (`backend/app/__init__.py`).
+  - Added `is_demo` to `ProviderProfile` and `BreakdownRequest` via Alembic migration `a7c9e21b4f08` (verified clean upgrade exit code 0).
+  - Implemented `backend/app/services/demo_providers.py` (`ensure_demo_providers()`, `generate_demo_provider_matches()`, `reset_demo_data()`) and hybrid matching priority in `backend/app/services/matching.py` & `backend/app/services/attempts.py`.
+  - Updated Web UI (`_macros.html`, `request_detail.html`, `request_wizard.html`, `admin/providers.html`, `admin/requests.html`), `admin_analytics.py`, `docs/openapi.yaml`, `docs/API_SPEC.md`, `mobile/lib/models/domain_models.dart`, `mobile/lib/screens/customer/request_detail_screen.dart`, and `docs/DEMO_PROVIDER_MODE.md`.
+- **Verification:** `backend\.venv\Scripts\python.exe -m pytest backend/tests -v --tb=short` -> **`64 passed in 75.42s`** (0 warnings), including `backend/tests/test_demo_providers.py`.

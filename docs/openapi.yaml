@@ -940,6 +940,14 @@ paths:
           name: pin_code
           required: true
           schema: {type: string, pattern: "^[0-9]{6}$"}
+        - in: query
+          name: locality
+          required: false
+          schema: {type: string}
+        - in: query
+          name: landmark
+          required: false
+          schema: {type: string}
       responses:
         "200":
           description: Matching verified and available providers with estimates
@@ -2132,13 +2140,22 @@ components:
       properties:
         provider_id: {type: integer}
         business_name: {type: string}
+        address: {type: string}
         locality: {type: string}
         pin_code: {type: string}
+        category_name: {type: string}
         indicative_min_price: {type: integer}
         indicative_max_price: {type: integer}
         is_estimate: {type: boolean, example: true}
+        is_demo: {type: boolean, example: false}
         rating_avg: {type: number, nullable: true}
         rating_count: {type: integer}
+        description: {type: string}
+        experience_label: {type: string}
+        availability_label: {type: string}
+        sample_reviews:
+          type: array
+          items: {type: string}
         why_matches: {type: string}
 
     MatchListResponse:
@@ -2149,6 +2166,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MatchedProviderSchema"
+        is_demo_mode: {type: boolean, example: false}
+        disclaimer: {type: string, nullable: true}
         message: {type: string}
 
     SelectProviderRequest:
