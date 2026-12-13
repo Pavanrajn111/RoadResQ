@@ -26,6 +26,7 @@
           <dd class="col-sm-9">
             <strong>{{ customer_contact.name }}</strong> ·
             <a href="tel:{{ customer_contact.phone }}">{{ customer_contact.phone }}</a>
+            <a class="btn btn-success btn-sm ms-2" href="https://wa.me/{{ '91' if customer_contact.phone|length == 10 else '' }}{{ customer_contact.phone|replace('+', '')|replace(' ', '') }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
           </dd>
         {% else %}
           <dt class="col-sm-3">Customer Contact</dt>
@@ -47,9 +48,18 @@
             <input type="hidden" name="request_id" value="{{ req.id }}" />
             {% if req.status == 'ACCEPTED' %}
               <button type="submit" name="status" value="ON_THE_WAY" class="btn rr-btn-primary">Mark On The Way</button>
+              <label class="small">
+                Cancellation reason
+                <input name="note" class="form-control form-control-sm" minlength="2" maxlength="255" placeholder="Required only to release job" />
+              </label>
               <button type="submit" name="status" value="CANCELLED" class="btn btn-outline-danger">Cancel Job</button>
             {% elif req.status == 'ON_THE_WAY' %}
+              <label class="small">
+                Cancellation reason
+                <input name="note" class="form-control form-control-sm" minlength="2" maxlength="255" placeholder="Required only to cancel" />
+              </label>
               <button type="submit" name="status" value="WORK_STARTED" class="btn rr-btn-primary">Mark Work Started</button>
+              <button type="submit" name="status" value="CANCELLED" class="btn btn-outline-danger">Release Job</button>
             {% elif req.status == 'WORK_STARTED' %}
               <button type="submit" name="status" value="COMPLETED" class="btn btn-success">Mark Completed</button>
             {% endif %}
@@ -100,4 +110,35 @@
       {{ request_timeline(history, req.status) }}
     </div>
   </div>
+  {% if req.status != 'CANCELLED' %}
+    <div class="card mt-4">
+      <div class="card-body">
+        <h2 class="h6 fw-bold">Report a service complaint</h2>
+        <form method="post" action="{{ url_for('web.submit_complaint_web', request_id=req.id) }}" class="row g-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <div class="col-md-4"><label class="form-label" for="complaintSubject">Subject</label><input id="complaintSubject" name="subject" class="form-control" minlength="3" maxlength="120" required /></div>
+          <div class="col-md-8"><label class="form-label" for="complaintDescription">Details</label><textarea id="complaintDescription" name="description" class="form-control" minlength="10" maxlength="4000" required></textarea></div>
+          <div class="col-12"><button class="btn btn-outline-primary" type="submit">Submit complaint</button></div>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll('form[action="{{ url_for("web.provider_requests") }}"]').forEach((form) => {
+    form.addEventListener("submit", (event) => {
+      if (event.submitter && event.submitter.value === "CANCELLED") {
+        const note = form.querySelector('[name="note"]');
+        if (note && note.value.trim().length < 2) {
+          event.preventDefault();
+          note.setCustomValidity("Enter a reason to release this job.");
+          note.reportValidity();
+          note.addEventListener("input", () => note.setCustomValidity(""), { once: true });
+        }
+      }
+    });
+  });
+</script>
 {% endblock %}

@@ -45,6 +45,8 @@ def test_customer_dashboard_vehicles_edit_and_profile(app, client):
     dash = client.get("/customer/dashboard").get_data(as_text=True)
     assert "Activa 6G" in dash
     assert "Default" in dash
+    assert 'aria-label="Mobile primary navigation"' in dash
+    assert "Get help" in dash
 
 
 def test_wizard_comparison_history_filter_and_privacy(app, client):
@@ -78,6 +80,8 @@ def test_wizard_comparison_history_filter_and_privacy(app, client):
     wiz = client.get("/customer/request/new").get_data(as_text=True)
     assert "Step 1: Select Your Vehicle" in wiz
     assert "rr-problem-chip" in wiz
+    assert 'id="useLocationBtn"' in wiz
+    assert "Shares your current location with OpenStreetMap" in wiz
 
     # Submit request via wizard
     client.post(

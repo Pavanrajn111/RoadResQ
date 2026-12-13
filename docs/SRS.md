@@ -41,6 +41,6 @@ RoadResQ coordinates roadside breakdown assistance between vehicle owners (custo
 ---
 
 ## 4. Non-Functional Requirements
-- **Security:** Argon2id, HttpOnly/SameSite=Lax cookies + CSRF, security headers (`nosniff`, `DENY`, `Permissions-Policy: geolocation=()`), parameterised ORM queries, private photo storage.
+- **Security:** Argon2id, HttpOnly/SameSite=Lax cookies + CSRF, security headers (`nosniff`, `DENY`, `Permissions-Policy: geolocation=(self)`), parameterised ORM queries, private photo storage. Location is requested only after an explicit user action; reverse lookup sends coordinates to the configured geocoding service.
 - **Data Integrity:** UTC timestamps in DB, IST presentation, integer paise currency, SQLite `PRAGMA foreign_keys=ON`, `CHECK` and `UNIQUE` constraints, soft deactivation.
 - **Usability & Accessibility:** Skip-to-main link, text + icon status badges (never colour alone), 40px+ web / 48dp mobile touch targets, polling pauses when tab hidden and stops at terminal states.

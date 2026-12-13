@@ -7,7 +7,7 @@ from flask import Blueprint, current_app, jsonify, request, send_file
 from app.errors import AppError
 from app.extensions import db, limiter
 from app.models.audit import AuditLog
-from app.models.provider import ProviderArea, ProviderProfile, ProviderService, ServiceCategory
+from app.models.provider import ProviderArea, ProviderDocument, ProviderProfile, ProviderService, ServiceCategory
 from app.models.request import (
     BreakdownRequest,
     ProviderAttempt,
@@ -16,7 +16,9 @@ from app.models.request import (
     Review,
     Vehicle,
 )
+from app.services.provider_documents import decide_provider_document, save_provider_document
 from app.models.user import User
+from app.models.complaint import Complaint
 from app.services.attempts import (
     accept_attempt,
     expire_overdue_attempts,
@@ -31,11 +33,19 @@ from app.services.auth_service import (
     rotate_refresh_session,
 )
 from app.services.authz import get_current_user, require_auth, require_role
+from app.services.audit import log_audit
+from app.services.admin_analytics import get_request_analytics
 from app.services.availability import set_provider_availability
 from app.services.matching import find_matching_providers
 from app.services.quotations import decide_quotation, submit_quotation
+from app.services.passwords import (
+    build_password_reset_link,
+    change_password,
+    request_password_reset,
+    reset_password,
+)
 from app.services.reviews import submit_review
-from app.services.status_machine import transition_request_status
+from app.services.status_machine import transition_request_status, withdraw_assignment
 from app.services.providers import (
     create_category,
     create_provider_profile,
@@ -64,6 +74,7 @@ from app.services.validators import (
     validate_breakdown_request_payload,
     validate_category_payload,
     validate_login_payload,
+    validate_new_password,
     validate_provider_area_payload,
     validate_provider_profile_payload,
     validate_provider_service_payload,
@@ -104,6 +115,47 @@ def auth_login():
     payload = validate_login_payload(request.get_json(silent=True))
     user = authenticate_user(payload["email"], payload["password"])
     return jsonify(issue_token_pair(user)), 200
+
+
+@api_v1_bp.post("/auth/forgot-password")
+@limiter.limit("5 per hour")
+def auth_forgot_password():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not str(data.get("email") or "").strip():
+        raise AppError("VALIDATION_ERROR", "A valid email address is required.", 422)
+    request_password_reset(
+        str(data["email"]),
+        build_password_reset_link,
+    )
+    return jsonify({"message": "If an active account uses that email, a reset link has been sent."}), 200
+
+
+@api_v1_bp.post("/auth/reset-password")
+@limiter.limit("10 per hour")
+def auth_reset_password():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise AppError("BAD_REQUEST", "Request body must be JSON.", 400)
+    token = str(data.get("token") or "").strip()
+    if not token:
+        raise AppError("INVALID_RESET_TOKEN", "A password reset token is required.", 400)
+    password = validate_new_password(data.get("new_password"))
+    reset_password(token=token, new_password=password)
+    return jsonify({"message": "Password reset successfully. Sign in again."}), 200
+
+
+@api_v1_bp.post("/auth/change-password")
+@require_auth
+def auth_change_password():
+    user = get_current_user()
+    assert user is not None
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise AppError("BAD_REQUEST", "Request body must be JSON.", 400)
+    current_password = str(data.get("current_password") or "")
+    new_password = validate_new_password(data.get("new_password"))
+    change_password(user=user, current_password=current_password, new_password=new_password)
+    return jsonify({"message": "Password changed. Sign in again on your other devices."}), 200
 
 
 @api_v1_bp.post("/auth/refresh")
@@ -269,6 +321,38 @@ def delete_my_area(area_id: int):
     return jsonify({"message": "Area deactivated."}), 200
 
 
+@api_v1_bp.get("/providers/me/documents")
+@require_role("PROVIDER")
+def list_my_provider_documents():
+    user = get_current_user()
+    assert user is not None
+    profile = get_provider_by_user_id(user.id)
+    rows = (
+        db.session.query(ProviderDocument)
+        .filter(ProviderDocument.provider_id == profile.id)
+        .order_by(ProviderDocument.document_type.asc())
+        .all()
+    )
+    return jsonify({"items": [row.to_dict() for row in rows]}), 200
+
+
+@api_v1_bp.post("/providers/me/documents")
+@require_role("PROVIDER")
+def upload_provider_document():
+    user = get_current_user()
+    assert user is not None
+    profile = get_provider_by_user_id(user.id)
+    upload = request.files.get("document")
+    if upload is None:
+        raise AppError("VALIDATION_ERROR", "Select a verification document.", 422)
+    document = save_provider_document(
+        provider=profile,
+        document_type=request.form.get("document_type", ""),
+        upload=upload,
+    )
+    return jsonify(document.to_dict()), 201
+
+
 # ---------------------------------------------------------------------------
 # Admin (Stage 2)
 # ---------------------------------------------------------------------------
@@ -302,6 +386,38 @@ def admin_decide_provider(provider_id: int):
         note=data.get("note"),
     )
     return jsonify(updated.to_dict()), 200
+
+
+@api_v1_bp.post("/admin/provider-documents/<int:document_id>/decision")
+@require_role("ADMIN")
+def admin_decide_provider_document(document_id: int):
+    admin = get_current_user()
+    assert admin is not None
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        raise AppError("BAD_REQUEST", "Request body must be JSON.", 400)
+    document = decide_provider_document(
+        admin_user_id=admin.id,
+        document_id=document_id,
+        decision=str(data.get("decision") or ""),
+        note=data.get("note"),
+    )
+    return jsonify(document.to_dict()), 200
+
+
+@api_v1_bp.get("/admin/provider-documents/<int:document_id>/file")
+@require_role("ADMIN")
+def admin_download_provider_document(document_id: int):
+    from pathlib import Path
+
+    document = db.session.get(ProviderDocument, document_id)
+    if document is None:
+        raise AppError("NOT_FOUND", "Provider document not found.", 404)
+    directory = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
+    path = (directory / document.stored_filename).resolve()
+    if path.parent != directory or not path.is_file():
+        raise AppError("NOT_FOUND", "Provider document not found.", 404)
+    return send_file(path, as_attachment=True, download_name=document.original_filename)
 
 
 @api_v1_bp.get("/admin/categories")
@@ -348,6 +464,48 @@ def admin_list_audit():
     query = db.session.query(AuditLog).order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
     items, meta = paginate_query(query, page, per_page)
     return jsonify({"items": [a.to_dict() for a in items], "pagination": meta}), 200
+
+
+@api_v1_bp.get("/admin/analytics")
+@require_role("ADMIN")
+def admin_request_analytics():
+    return jsonify(get_request_analytics()), 200
+
+
+@api_v1_bp.post("/admin/requests/<int:request_id>/reassign")
+@require_role("ADMIN")
+def admin_reassign_request(request_id: int):
+    admin = get_current_user()
+    assert admin is not None
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise AppError("BAD_REQUEST", "Request body must be JSON.", 400)
+    try:
+        provider_id = int(data.get("provider_id"))
+    except (TypeError, ValueError) as exc:
+        raise AppError("VALIDATION_ERROR", "A valid provider_id is required.", 422) from exc
+    note = str(data.get("note") or "").strip()
+    req = db.session.get(BreakdownRequest, request_id)
+    if req is None:
+        raise AppError("NOT_FOUND", "Breakdown request not found.", 404)
+    if req.status in {"ACCEPTED", "ON_THE_WAY"}:
+        withdraw_assignment(actor=admin, request_id=req.id, note=note)
+    req = db.session.get(BreakdownRequest, request_id)
+    assert req is not None
+    status_code, body = select_provider_for_request(
+        customer=admin,
+        request_id=req.id,
+        provider_id=provider_id,
+        idempotency_key=request.headers.get("Idempotency-Key"),
+    )
+    log_audit(
+        actor_user_id=admin.id,
+        action="ADMIN_PROVIDER_REASSIGN",
+        entity_type="BreakdownRequest",
+        entity_id=req.id,
+        metadata={"provider_id": provider_id, "reason": note},
+    )
+    return jsonify(body), status_code
 
 
 # ---------------------------------------------------------------------------
@@ -482,7 +640,66 @@ def get_request_detail(request_id: int):
     assert user is not None
     expire_overdue_attempts(request_id=request_id)
     req = get_authorized_request(request_id, user)
-    return jsonify(req.to_dict()), 200
+    result = req.to_dict()
+    if user.role == "CUSTOMER" and req.customer_id == user.id and req.assigned_provider_id is not None \
+            and req.status in {"ACCEPTED", "ON_THE_WAY", "WORK_STARTED", "COMPLETED"}:
+        profile = db.session.get(ProviderProfile, req.assigned_provider_id)
+        provider_user = db.session.get(User, profile.user_id) if profile is not None else None
+        if profile is not None and provider_user is not None:
+            result["assigned_provider"] = {
+                "business_name": profile.business_name,
+                "phone": provider_user.phone,
+            }
+    elif user.role == "PROVIDER" and req.assigned_provider_id is not None \
+            and req.status in {"ACCEPTED", "ON_THE_WAY", "WORK_STARTED", "COMPLETED"}:
+        profile = db.session.get(ProviderProfile, req.assigned_provider_id)
+        if profile is not None and profile.user_id == user.id:
+            customer = db.session.get(User, req.customer_id)
+            if customer is not None:
+                result["customer_contact"] = {"name": customer.name, "phone": customer.phone}
+    return jsonify(result), 200
+
+
+@api_v1_bp.get("/requests/<int:request_id>/updates")
+@require_auth
+def get_request_updates(request_id: int):
+    user = get_current_user()
+    assert user is not None
+    expire_overdue_attempts(request_id=request_id)
+    req = get_authorized_request(request_id, user)
+    attempts = (
+        db.session.query(ProviderAttempt)
+        .filter(ProviderAttempt.request_id == req.id)
+        .order_by(ProviderAttempt.id.asc())
+        .all()
+    )
+    quotations = (
+        db.session.query(Quotation)
+        .filter(Quotation.request_id == req.id)
+        .order_by(Quotation.id.asc())
+        .all()
+    )
+    return jsonify({
+        "request": req.to_dict(),
+        "attempts": [
+            {
+                "id": item.id,
+                "provider_id": item.provider_id,
+                "outcome": item.outcome,
+                "updated_at": item.updated_at.isoformat() if item.updated_at else None,
+            }
+            for item in attempts
+        ],
+        "quotations": [
+            {
+                "id": item.id,
+                "version": item.version,
+                "status": item.status,
+                "updated_at": item.decided_at.isoformat() if item.decided_at else item.created_at.isoformat(),
+            }
+            for item in quotations
+        ],
+    }), 200
 
 
 @api_v1_bp.get("/requests/<int:request_id>/photo")
@@ -683,10 +900,18 @@ def update_status_endpoint(request_id: int):
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         raise AppError("BAD_REQUEST", "Request body must be JSON.", 400)
+    target_status = str(data.get("status") or "")
+    if target_status.strip().upper() == "CANCELLED":
+        status_code, body = withdraw_assignment(
+            actor=user,
+            request_id=request_id,
+            note=str(data.get("note") or ""),
+        )
+        return jsonify(body), status_code
     status_code, body = transition_request_status(
         actor=user,
         request_id=request_id,
-        target_status=str(data.get("status") or ""),
+        target_status=target_status,
         note=data.get("note"),
         idempotency_key=request.headers.get("Idempotency-Key"),
     )
@@ -700,14 +925,99 @@ def cancel_request_endpoint(request_id: int):
     assert user is not None
     data = request.get_json(silent=True) or {}
     note = data.get("note") if isinstance(data, dict) else None
-    status_code, body = transition_request_status(
+    if user.role == "PROVIDER":
+        status_code, body = withdraw_assignment(
+            actor=user,
+            request_id=request_id,
+            note=str(note or ""),
+        )
+    else:
+        status_code, body = transition_request_status(
+            actor=user,
+            request_id=request_id,
+            target_status="CANCELLED",
+            note=note,
+            idempotency_key=request.headers.get("Idempotency-Key"),
+        )
+    return jsonify(body), status_code
+
+
+@api_v1_bp.post("/requests/<int:request_id>/switch-provider")
+@require_role("CUSTOMER")
+def switch_provider_endpoint(request_id: int):
+    user = get_current_user()
+    assert user is not None
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        raise AppError("BAD_REQUEST", "Request body must be JSON.", 400)
+    status_code, body = withdraw_assignment(
         actor=user,
         request_id=request_id,
-        target_status="CANCELLED",
-        note=note,
-        idempotency_key=request.headers.get("Idempotency-Key"),
+        note=str(data.get("note") or ""),
     )
     return jsonify(body), status_code
+
+
+@api_v1_bp.post("/requests/<int:request_id>/complaints")
+@require_role("CUSTOMER", "PROVIDER")
+def create_complaint_endpoint(request_id: int):
+    user = get_current_user()
+    assert user is not None
+    get_authorized_request(request_id, user)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise AppError("BAD_REQUEST", "Request body must be JSON.", 400)
+    subject = str(data.get("subject") or "").strip()
+    description = str(data.get("description") or "").strip()
+    if len(subject) < 3 or len(subject) > 120 or len(description) < 10 or len(description) > 4000:
+        raise AppError(
+            "VALIDATION_ERROR",
+            "Enter a subject and a description between 10 and 4000 characters.",
+            422,
+        )
+    complaint = Complaint(
+        request_id=request_id,
+        reporter_user_id=user.id,
+        subject=subject,
+        description=description,
+        status="OPEN",
+    )
+    db.session.add(complaint)
+    db.session.commit()
+    return jsonify(complaint.to_dict()), 201
+
+
+@api_v1_bp.get("/admin/complaints")
+@require_role("ADMIN")
+def list_admin_complaints():
+    page, per_page = _page_args()
+    query = db.session.query(Complaint).order_by(Complaint.created_at.desc(), Complaint.id.desc())
+    items, meta = paginate_query(query, page, per_page)
+    return jsonify({"items": [item.to_dict() for item in items], "pagination": meta}), 200
+
+
+@api_v1_bp.patch("/admin/complaints/<int:complaint_id>")
+@require_role("ADMIN")
+def update_admin_complaint(complaint_id: int):
+    admin = get_current_user()
+    assert admin is not None
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise AppError("BAD_REQUEST", "Request body must be JSON.", 400)
+    complaint = db.session.get(Complaint, complaint_id)
+    if complaint is None:
+        raise AppError("NOT_FOUND", "Complaint not found.", 404)
+    status = str(data.get("status") or "").upper()
+    if status not in {"OPEN", "IN_REVIEW", "RESOLVED"}:
+        raise AppError("VALIDATION_ERROR", "Select OPEN, IN_REVIEW, or RESOLVED.", 422)
+    note = str(data.get("admin_note") or "").strip()
+    if len(note) > 4000:
+        raise AppError("VALIDATION_ERROR", "Admin note must be at most 4000 characters.", 422)
+    complaint.status = status
+    complaint.admin_note = note or None
+    complaint.resolved_by_user_id = admin.id if status == "RESOLVED" else None
+    db.session.commit()
+    return jsonify(complaint.to_dict()), 200
 
 
 @api_v1_bp.get("/requests/<int:request_id>/history")

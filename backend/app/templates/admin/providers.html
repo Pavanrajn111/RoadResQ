@@ -14,7 +14,9 @@
         <label for="status" class="form-label small fw-semibold">Verification Status</label>
         <select id="status" name="status" class="form-select">
           {% for st in ['ALL', 'PENDING_VERIFICATION', 'APPROVED', 'REJECTED', 'SUSPENDED'] %}
-            <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+            <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>
+              {{ 'All statuses' if st == 'ALL' else ('Waiting for approval' if st == 'PENDING_VERIFICATION' else st.replace('_', ' ')|title) }}
+            </option>
           {% endfor %}
         </select>
       </div>

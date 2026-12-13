@@ -76,6 +76,19 @@ def validate_login_payload(data: dict[str, Any] | None) -> dict[str, str]:
     return {"email": email, "password": password}
 
 
+def validate_new_password(value: Any) -> str:
+    """Validate a new password without leaking it in validation details."""
+    password = str(value or "")
+    if len(password) < 8 or len(password) > 128:
+        raise AppError(
+            "VALIDATION_ERROR",
+            "Password must be between 8 and 128 characters.",
+            422,
+            {"new_password": ["Password must be between 8 and 128 characters."]},
+        )
+    return password
+
+
 _PIN_RE = re.compile(r"^[1-9][0-9]{5}$")
 
 

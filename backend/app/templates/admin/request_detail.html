@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% from "components/_macros.html" import request_timeline, status_chip %}
+
+{% block content %}
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h4 fw-bold mb-1">Request <code>{{ req.reference_number }}</code></h1>
+      <div class="text-muted">{{ req.category.name }} · {{ req.locality }} ({{ req.pin_code }})</div>
+    </div>
+    {{ status_chip(req.status) }}
+  </div>
+
+  <div class="card mb-4">
+    <div class="card-body">
+      <dl class="row mb-0">
+        <dt class="col-sm-3">Customer</dt><dd class="col-sm-9">User #{{ req.customer_id }}</dd>
+        <dt class="col-sm-3">Vehicle</dt><dd class="col-sm-9">{{ req.vehicle.make }} {{ req.vehicle.model }} — {{ req.vehicle.registration_number }}</dd>
+        <dt class="col-sm-3">Landmark</dt><dd class="col-sm-9">{{ req.landmark }}</dd>
+        <dt class="col-sm-3">Description</dt><dd class="col-sm-9">{{ req.description }}</dd>
+        {% if req.assigned_provider_id %}
+          <dt class="col-sm-3">Assigned provider</dt><dd class="col-sm-9">Provider #{{ req.assigned_provider_id }}</dd>
+        {% endif %}
+      </dl>
+    </div>
+  </div>
+
+  {% if req.status in ['PENDING', 'ACCEPTED', 'ON_THE_WAY'] %}
+    <div class="card mb-4 border-danger">
+      <div class="card-body">
+        <h2 class="h6 fw-bold">Cancel request</h2>
+        <form method="post" class="d-flex flex-wrap gap-2 align-items-end" data-confirm="Cancel this request?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="cancel" />
+          <label class="small">Reason
+            <input name="note" class="form-control" minlength="2" maxlength="255" required />
+          </label>
+          <button type="submit" class="btn btn-outline-danger">Cancel</button>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if req.status == 'PENDING' and matches %}
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h6 fw-bold">Offer to another eligible provider</h2>
+        <form method="post" class="row g-2 align-items-end" data-confirm="Send this provider an offer?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="reassign" />
+          <div class="col-md-8">
+            <label for="provider_id" class="form-label">Provider</label>
+            <select id="provider_id" name="provider_id" class="form-select" required>
+              {% for provider in matches %}
+                <option value="{{ provider.provider_id }}">{{ provider.business_name }} — {{ format_paise_range(provider.indicative_min_price, provider.indicative_max_price) }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% if req.assigned_provider_id %}
+            <div class="col-md-8">
+              <label for="reassign_note" class="form-label">Reason for reassignment</label>
+              <input id="reassign_note" name="note" class="form-control" minlength="2" maxlength="255" required />
+            </div>
+          {% endif %}
+          <div class="col-md-4"><button type="submit" class="btn rr-btn-primary w-100">Send Offer</button></div>
+        </form>
+      </div>
+    </div>
+  {% elif req.status == 'PENDING' %}
+    <p class="alert alert-info">No eligible provider is available for reassignment right now.</p>
+  {% endif %}
+
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="card h-100"><div class="card-body">
+        <h2 class="h6 fw-bold">Provider attempts</h2>
+        {% for attempt in attempts %}
+          <div class="d-flex justify-content-between border-bottom py-2">
+            <span>{{ attempt.provider.business_name }}</span>{{ status_chip(attempt.outcome) }}
+          </div>
+        {% else %}<p class="text-muted mb-0">No offers yet.</p>{% endfor %}
+      </div></div>
+    </div>
+    <div class="col-lg-6">
+      <div class="card h-100"><div class="card-body">
+        <h2 class="h6 fw-bold">Status history</h2>
+        {{ request_timeline(history, req.status) }}
+      </div></div>
+    </div>
+  </div>
+{% endblock %}

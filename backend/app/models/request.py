@@ -256,7 +256,7 @@ class Quotation(db.Model):
     __table_args__ = (
         CheckConstraint("amount >= 0", name="ck_quotations_amount_nonneg"),
         CheckConstraint(
-            "status IN ('PROPOSED', 'ACCEPTED', 'DECLINED', 'SUPERSEDED')",
+            "status IN ('PROPOSED', 'ACCEPTED', 'DECLINED', 'SUPERSEDED', 'VOIDED')",
             name="ck_quotations_status",
         ),
     )

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "components/_macros.html" import page_header %}
+
+{% block content %}
+  {{ page_header("Request Analytics", "Operational counts by reported locality and category; provider response time is offer-to-acceptance.") }}
+  <div class="card mb-4">
+    <div class="card-body">
+      <h2 class="h5 fw-bold">Average provider response time</h2>
+      {% if analytics.average_provider_response_seconds is not none %}
+        <p class="display-6 mb-1">{{ (analytics.average_provider_response_seconds / 60)|round(1) }} min</p>
+        <p class="small text-muted mb-0">Based on {{ analytics.accepted_offer_sample_size }} accepted offer(s), measured from offer sent to provider acceptance.</p>
+      {% else %}
+        <p class="text-muted mb-0">No accepted offers with response timestamps yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="card h-100"><div class="card-body">
+        <h2 class="h5 fw-bold">Requests by area</h2>
+        {% set max_area = analytics.by_area|map(attribute='request_count')|max if analytics.by_area else 1 %}
+        {% for row in analytics.by_area %}
+          <div class="mb-3">
+            <div class="d-flex justify-content-between small"><span>{{ row.locality }} ({{ row.pin_code }})</span><strong>{{ row.request_count }}</strong></div>
+            <div class="progress" role="progressbar" aria-label="Requests in {{ row.locality }}">
+              <div class="progress-bar bg-primary" style="width: {{ (row.request_count * 100 / max_area)|round(0) }}%"></div>
+            </div>
+          </div>
+        {% else %}<p class="text-muted">No request data yet.</p>{% endfor %}
+      </div></div>
+    </div>
+    <div class="col-lg-6">
+      <div class="card h-100"><div class="card-body">
+        <h2 class="h5 fw-bold">Requests by category</h2>
+        {% set max_category = analytics.by_category|map(attribute='request_count')|max if analytics.by_category else 1 %}
+        {% for row in analytics.by_category %}
+          <div class="mb-3">
+            <div class="d-flex justify-content-between small"><span>{{ row.category }}</span><strong>{{ row.request_count }}</strong></div>
+            <div class="progress" role="progressbar" aria-label="Requests for {{ row.category }}">
+              <div class="progress-bar bg-warning" style="width: {{ (row.request_count * 100 / max_category)|round(0) }}%"></div>
+            </div>
+          </div>
+        {% else %}<p class="text-muted">No request data yet.</p>{% endfor %}
+      </div></div>
+    </div>
+  </div>
+{% endblock %}

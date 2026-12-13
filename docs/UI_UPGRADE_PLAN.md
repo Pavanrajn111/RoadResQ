@@ -1,11 +1,13 @@
 # RoadResQ — Complete Web & Android UI/UX Upgrade Plan (Stages U1–U9)
 
-**Date:** 5 December 2026
-**Baseline:** Stages 0–10 complete (`38 passed` in `pytest`; Flutter SDK not installed locally — `flutter test` runs in GitHub Actions CI).
+**Status:** Original U1–U9 plan plus a current implementation/release-readiness audit.
+**Important:** The initial checklist below records the earlier UI-stage scope; checked boxes do not imply that every subsequently requested reliability or product feature is release-ready.
 
 ---
 
 ## 1. Existing Implementation Review
+
+The inventory and gap lists in Sections 1.1–1.3 are retained as the initial pre-upgrade snapshot, not as a claim about the current worktree. Use Section 5 for the later feature and validation audit.
 
 ### 1.1 Backend (`backend/app/`)
 - **Working Services:** `auth_service.py` (Argon2id, 15m JWT, rotating `RefreshSession` with family revocation), `authz.py` (`require_role`, `require_owner_or_assigned`), `csrf.py`, `providers.py`, `availability.py`, `audit.py`, `requests_service.py`, `uploads.py` (Pillow decode/re-encode/EXIF strip), `idempotency.py`, `matching.py` (deterministic), `attempts.py` (`BEGIN IMMEDIATE` + lazy 10m `NO_RESPONSE` expiry), `status_machine.py`, `quotations.py`, `reviews.py`, `validators.py`.
@@ -57,7 +59,9 @@
 
 ---
 
-## 4. Stage-Wise Checklist
+## 4. Original Stage-Wise Checklist
+
+These are historical U1–U9 implementation markers, not deployment sign-off.
 - [x] **U1** – Design System, Self-Hosted Vendor Assets, Base Layout, Jinja Components & `/dev/styleguide`
 - [x] **U2** – Public Pages, Authentication & Help
 - [x] **U3** – Customer Web Experience
@@ -67,3 +71,25 @@
 - [x] **U7** – Minimal Backend Additions & Privacy Hardening
 - [x] **U8** – Flutter Android Upgrade
 - [x] **U9** – Accessibility, PWA, Performance & Final QA
+
+## 5. Follow-up Feature and Release Readiness Audit
+
+### Implemented in the current worktree
+- Lifecycle cancellation/reassignment releases provider capacity and keeps work-started jobs out of ordinary cancellation.
+- Customer and provider web pages poll for changes; Flutter customer/provider request screens poll while foregrounded and refresh on resume.
+- Password reset/change flows, provider verification-document handling, complaint intake/admin handling, admin request analytics and reassignment.
+- Request form validation/state recovery and image resizing to 4096 px / 5 MB; comparison uses text-safe DOM insertion.
+- Responsive web bottom navigation is present for customer/provider roles; the Flutter customer/provider shells also have bottom navigation.
+- The customer request form has opt-in browser/device geolocation and approximate PIN/locality lookup. Coordinates are sent to OpenStreetMap Nominatim only after the user taps the button. Public Nominatim is for low-volume demos only; production must use a suitable configured provider.
+- Production deployment requirements and migrations are documented; migrations pass against a clean disposable SQLite database, and OpenAPI references validate with `docs/API_SPEC.md` regenerated.
+
+### Not yet release-verified or still outstanding
+- **Automated tests:** full backend suite passes: 59 tests; 14 existing SQLAlchemy deprecation warnings remain.
+- **Android:** Flutter is not installed in the local environment. The APK workflow is required and configured, but a successful CI release APK has not yet been observed. CI needs the `ROADRESQ_API_BASE_URL` HTTPS repository variable.
+- **Mobile interaction:** customer/provider live updates, call/WhatsApp actions, location assist, and password-change controls are implemented but still need Flutter analysis, widget tests, and device validation.
+- **Production geocoding:** replace the public demo endpoint with a provider/service that meets production volume, terms, rate limits, and privacy requirements.
+- **Localization:** Kannada and Hindi translations are not implemented.
+- **Mobile/web scope:** call/WhatsApp actions and provider verification-document upload are supported in both clients; printable bill is currently implemented on web only. Mobile PDF/print bill remains outstanding.
+- **Visual QA:** browser click-through, responsive bottom-navigation review, screen-reader/keyboard audit, and Flutter interaction checks still need human/device validation.
+
+Run release verification only after updating this audit to match the actual test and CI results.

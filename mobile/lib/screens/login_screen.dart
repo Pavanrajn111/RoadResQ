@@ -101,6 +101,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   onPressed: _submitting ? null : () => context.go('/register'),
                   child: const Text('New to RoadResQ? Create an account'),
                 ),
+                TextButton(
+                  onPressed: _submitting ? null : () => context.push('/forgot-password'),
+                  child: const Text('Forgot password?'),
+                ),
               ],
             ),
           ),

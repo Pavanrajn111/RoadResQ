@@ -1,5 +1,7 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
@@ -35,6 +37,7 @@ class _BreakdownWizardScreenState extends ConsumerState<BreakdownWizardScreen> {
   int _step = 0;
   bool _loading = true;
   bool _submitting = false;
+  bool _findingLocation = false;
   String? _error;
 
   List<VehicleModel> _vehicles = const [];
@@ -97,10 +100,77 @@ class _BreakdownWizardScreenState extends ConsumerState<BreakdownWizardScreen> {
   /// Request gallery permission ONLY when the user taps "Attach Photo".
   Future<void> _pickPhoto() async {
     final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 82,
+      maxWidth: 4096,
+      maxHeight: 4096,
+    );
     if (picked != null && mounted) {
       setState(() => _photo = picked);
     }
+  }
+
+  Future<void> _useMyLocation() async {
+    setState(() => _findingLocation = true);
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw Exception('Turn on device location or enter the PIN and locality manually.');
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        throw Exception('Location permission was not granted. Enter the PIN and locality manually.');
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.low,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+      final response = await Dio().get<Map<String, dynamic>>(
+        'https://nominatim.openstreetmap.org/reverse',
+        queryParameters: {
+          'format': 'jsonv2',
+          'lat': position.latitude,
+          'lon': position.longitude,
+        },
+        options: Options(
+          headers: {'User-Agent': 'RoadResQ mobile client'},
+          receiveTimeout: const Duration(seconds: 10),
+        ),
+      );
+      final address = response.data?['address'] as Map<String, dynamic>? ?? {};
+      final pin = (address['postcode'] ?? '').toString();
+      final locality = (address['suburb'] ??
+              address['neighbourhood'] ??
+              address['village'] ??
+              address['town'] ??
+              address['city'] ??
+              '')
+          .toString();
+      if (pin.isEmpty || locality.isEmpty) {
+        throw Exception('Location found, but PIN/locality could not be identified. Fill them in manually.');
+      }
+      if (mounted) {
+        setState(() {
+          _pinCtrl.text = pin;
+          _localityCtrl.text = locality;
+        });
+      }
+    } on DioException {
+      if (mounted) _showLocationError('Location lookup failed. Enter PIN and locality manually.');
+    } catch (error) {
+      if (mounted) _showLocationError(error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _findingLocation = false);
+    }
+  }
+
+  void _showLocationError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _nextStep() {
@@ -343,6 +413,17 @@ class _BreakdownWizardScreenState extends ConsumerState<BreakdownWizardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          OutlinedButton.icon(
+            onPressed: _findingLocation ? null : _useMyLocation,
+            icon: _findingLocation
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.my_location),
+            label: Text(_findingLocation ? 'Finding location...' : 'Use my location'),
+          ),
+          const Text(
+            'Shares your location with OpenStreetMap for approximate PIN/locality lookup. Verify results; manual entry is always available.',
+            style: TextStyle(fontSize: 12),
+          ),
           TextFormField(
             controller: _pinCtrl,
             keyboardType: TextInputType.number,

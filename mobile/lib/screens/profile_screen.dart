@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,9 +21,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   final _phoneCtrl = TextEditingController();
   final _areaCtrl = TextEditingController();
   final _emergencyCtrl = TextEditingController();
+  final _currentPasswordCtrl = TextEditingController();
+  final _newPasswordCtrl = TextEditingController();
+  final _confirmPasswordCtrl = TextEditingController();
 
   bool _loading = true;
   bool _saving = false;
+  bool _uploadingDocument = false;
+  bool _hasProviderProfile = false;
+  String _selectedDocumentType = 'ID';
+  List<Map<String, dynamic>> _providerDocuments = const [];
   String? _error;
 
   @override
@@ -37,6 +45,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     _phoneCtrl.dispose();
     _areaCtrl.dispose();
     _emergencyCtrl.dispose();
+    _currentPasswordCtrl.dispose();
+    _newPasswordCtrl.dispose();
+    _confirmPasswordCtrl.dispose();
     super.dispose();
   }
 
@@ -50,6 +61,40 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
     _nameCtrl.text = user.name;
     _phoneCtrl.text = user.phone;
+
+    if (user.role == 'PROVIDER') {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+      try {
+        final repository = ref.read(providerRepositoryProvider);
+        final profile = await repository.getMyProfile();
+        final documents = profile == null ? <Map<String, dynamic>>[] : await repository.listMyDocuments();
+        if (mounted) {
+          setState(() {
+            _hasProviderProfile = profile != null;
+            _providerDocuments = documents;
+            _loading = false;
+          });
+        }
+      } on ApiException catch (error) {
+        if (mounted) {
+          setState(() {
+            _error = error.message;
+            _loading = false;
+          });
+        }
+      } catch (_) {
+        if (mounted) {
+          setState(() {
+            _error = 'Unable to load provider documents.';
+            _loading = false;
+          });
+        }
+      }
+      return;
+    }
 
     if (user.role != 'CUSTOMER') {
       setState(() {
@@ -117,6 +162,45 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
+  Future<void> _uploadProviderDocument() async {
+    final selected = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
+    );
+    if (selected == null || selected.files.isEmpty) return;
+    final file = selected.files.single;
+    final path = file.path;
+    if (path == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to access the selected file. Choose another document.')),
+      );
+      return;
+    }
+
+    setState(() => _uploadingDocument = true);
+    try {
+      final repository = ref.read(providerRepositoryProvider);
+      await repository.uploadDocument(
+        documentType: _selectedDocumentType,
+        filePath: path,
+        fileName: file.name,
+      );
+      final documents = await repository.listMyDocuments();
+      if (mounted) {
+        setState(() => _providerDocuments = documents);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Document uploaded for verification.')),
+        );
+      }
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingDocument = false);
+    }
+  }
+
   Future<void> _confirmSignOut() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -131,6 +215,30 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
     if (confirmed == true) {
       await ref.read(authStateProvider.notifier).logout();
+    }
+  }
+
+  Future<void> _changePassword() async {
+    if (_newPasswordCtrl.text.length < 8 ||
+        _newPasswordCtrl.text != _confirmPasswordCtrl.text) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Use 8+ characters and make sure both new passwords match.')),
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await ref.read(authRepositoryProvider).changePassword(
+            currentPassword: _currentPasswordCtrl.text,
+            newPassword: _newPasswordCtrl.text,
+          );
+      await ref.read(authStateProvider.notifier).logout();
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -189,6 +297,71 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                       ),
                     ),
+                    if (user?.role == 'PROVIDER') ...[
+                      const SizedBox(height: 16),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Verification Documents',
+                                style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'Upload an identity document, shop photo, or business licence (PDF or image, up to 10 MB).',
+                              ),
+                              if (!_hasProviderProfile) ...[
+                                const SizedBox(height: 8),
+                                const Text('Complete provider registration before uploading documents.'),
+                              ] else ...[
+                                const SizedBox(height: 12),
+                                DropdownButtonFormField<String>(
+                                  value: _selectedDocumentType,
+                                  decoration: const InputDecoration(labelText: 'Document type'),
+                                  items: const [
+                                    DropdownMenuItem(value: 'ID', child: Text('Identity document')),
+                                    DropdownMenuItem(value: 'SHOP_PHOTO', child: Text('Shop photo')),
+                                    DropdownMenuItem(value: 'LICENSE', child: Text('Business licence')),
+                                  ],
+                                  onChanged: _uploadingDocument
+                                      ? null
+                                      : (value) {
+                                          if (value != null) {
+                                            setState(() => _selectedDocumentType = value);
+                                          }
+                                        },
+                                ),
+                                const SizedBox(height: 10),
+                                OutlinedButton.icon(
+                                  onPressed: _uploadingDocument ? null : _uploadProviderDocument,
+                                  icon: _uploadingDocument
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(strokeWidth: 2),
+                                        )
+                                      : const Icon(Icons.upload_file),
+                                  label: Text(_uploadingDocument ? 'Uploading...' : 'Choose and upload file'),
+                                ),
+                                for (final document in _providerDocuments)
+                                  ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    title: Text((document['document_type'] ?? 'Document').toString().replaceAll('_', ' ')),
+                                    subtitle: Text(
+                                      '${document['original_filename'] ?? ''} • ${document['status'] ?? 'PENDING'}'
+                                      '${document['review_note'] == null ? '' : '\n${document['review_note']}'}',
+                                    ),
+                                    isThreeLine: document['review_note'] != null,
+                                  ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                     if (user?.role == 'CUSTOMER') ...[
                       const SizedBox(height: 16),
                       Card(
@@ -230,6 +403,46 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               ElevatedButton(
                                 onPressed: _saving ? null : _save,
                                 child: Text(_saving ? 'Saving...' : 'Save Profile'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (user != null) ...[
+                      const SizedBox(height: 16),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Change Password',
+                                style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: _currentPasswordCtrl,
+                                obscureText: true,
+                                decoration: const InputDecoration(labelText: 'Current password'),
+                              ),
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: _newPasswordCtrl,
+                                obscureText: true,
+                                decoration: const InputDecoration(labelText: 'New password (8+ characters)'),
+                              ),
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: _confirmPasswordCtrl,
+                                obscureText: true,
+                                decoration: const InputDecoration(labelText: 'Confirm new password'),
+                              ),
+                              const SizedBox(height: 16),
+                              ElevatedButton(
+                                onPressed: _saving ? null : _changePassword,
+                                child: const Text('Change and sign out'),
                               ),
                             ],
                           ),

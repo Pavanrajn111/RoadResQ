@@ -27,8 +27,13 @@ def get_current_user() -> User | None:
         token = auth_header[7:].strip()
         payload = decode_access_token(token)
         user = db.session.get(User, int(payload["sub"]))
+        if user is not None and payload.get("ver", 0) != user.auth_version:
+            user = None
     elif "user_id" in session:
         user = db.session.get(User, int(session["user_id"]))
+        if user is not None and session.get("auth_version") != user.auth_version:
+            session.clear()
+            user = None
 
     if user is not None and user.account_status != "ACTIVE":
         user = None

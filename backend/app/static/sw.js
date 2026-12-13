@@ -3,16 +3,14 @@ const STATIC_ASSETS = [
   '/offline',
   '/static/css/theme.css',
   '/static/js/app.js',
-  '/static/vendor/bootstrap/bootstrap.min.css',
-  '/static/vendor/bootstrap/bootstrap.bundle.min.js',
-  '/static/vendor/bootstrap-icons/bootstrap-icons.min.css',
+  '/static/vendor/bootstrap/css/bootstrap.min.css',
+  '/static/vendor/bootstrap/js/bootstrap.bundle.min.js',
+  '/static/vendor/bootstrap-icons/font/bootstrap-icons.min.css',
   '/static/icons/icon-192.png'
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)));
   self.skipWaiting();
 });
 

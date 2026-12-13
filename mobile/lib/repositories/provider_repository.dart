@@ -93,6 +93,30 @@ class ProviderRepository {
     await _client.guard(() => _client.dio.delete('/providers/me/areas/$areaId'));
   }
 
+  Future<List<Map<String, dynamic>>> listMyDocuments() async {
+    return _client.guard(() async {
+      final response = await _client.dio.get<Map<String, dynamic>>('/providers/me/documents');
+      return (response.data?['items'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+    });
+  }
+
+  Future<Map<String, dynamic>> uploadDocument({
+    required String documentType,
+    required String filePath,
+    required String fileName,
+  }) async {
+    return _client.guard(() async {
+      final response = await _client.dio.post<Map<String, dynamic>>(
+        '/providers/me/documents',
+        data: FormData.fromMap({
+          'document_type': documentType,
+          'document': await MultipartFile.fromFile(filePath, filename: fileName),
+        }),
+      );
+      return response.data!;
+    });
+  }
+
   Future<List<({BreakdownRequestModel request, ProviderAttemptModel attempt})>> listRequests() async {
     return _client.guard(() async {
       final resp = await _client.dio.get<Map<String, dynamic>>('/provider/requests');
@@ -144,11 +168,15 @@ class ProviderRepository {
     });
   }
 
-  Future<BreakdownRequestModel> updateStatus(int requestId, String status) async {
+  Future<BreakdownRequestModel> updateStatus(
+    int requestId,
+    String status, {
+    String? note,
+  }) async {
     return _client.guard(() async {
       final resp = await _client.dio.post<Map<String, dynamic>>(
         '/provider/requests/$requestId/status',
-        data: {'status': status},
+        data: {'status': status, if (note != null) 'note': note.trim()},
         options: Options(headers: {'Idempotency-Key': _uuid.v4()}),
       );
       return BreakdownRequestModel.fromJson(resp.data!);

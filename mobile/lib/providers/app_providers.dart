@@ -34,6 +34,10 @@ final customerRepositoryProvider = Provider<CustomerRepository>(
   (ref) => CustomerRepository(ref.watch(apiClientProvider)),
 );
 
+final authRepositoryProvider = Provider<AuthRepository>(
+  (ref) => AuthRepository(ref.watch(apiClientProvider)),
+);
+
 final providerRepositoryProvider = Provider<ProviderRepository>(
   (ref) => ProviderRepository(ref.watch(apiClientProvider)),
 );

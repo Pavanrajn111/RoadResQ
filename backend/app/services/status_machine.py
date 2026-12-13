@@ -20,9 +20,11 @@ from app.services.notifications import create_notification
 ALLOWED_TRANSITIONS: dict[tuple[str, str], set[str]] = {
     ("PENDING", "CANCELLED"): {"CUSTOMER", "ADMIN"},
     ("ACCEPTED", "ON_THE_WAY"): {"PROVIDER"},
-    ("ACCEPTED", "CANCELLED"): {"PROVIDER", "ADMIN"},
+    ("ACCEPTED", "CANCELLED"): {"CUSTOMER", "ADMIN"},
     ("ON_THE_WAY", "WORK_STARTED"): {"PROVIDER"},
+    ("ON_THE_WAY", "CANCELLED"): {"CUSTOMER", "ADMIN"},
     ("WORK_STARTED", "COMPLETED"): {"PROVIDER"},
+    ("WORK_STARTED", "CANCELLED"): {"ADMIN"},
 }
 
 TERMINAL_STATUSES = {"COMPLETED", "CANCELLED"}
@@ -96,10 +98,9 @@ def transition_request_status(
     if new_status == "CANCELLED" and old_status == "WORK_STARTED":
         raise AppError(
             "CANCELLATION_BLOCKED",
-            "Requests cannot be cancelled once work has started.",
+            "Requests cannot be cancelled after work has started; contact support for resolution.",
             409,
         )
-
     allowed_roles = ALLOWED_TRANSITIONS.get((old_status, new_status))
     if allowed_roles is None:
         raise AppError(
@@ -115,7 +116,23 @@ def transition_request_status(
             403,
         )
 
-    if (old_status, new_status) == ("ACCEPTED", "CANCELLED") and not current_app.config.get(
+    clean_note = (note or "").strip()
+    if new_status == "CANCELLED" and len(clean_note) < 2:
+        raise AppError(
+            "VALIDATION_ERROR",
+            "A cancellation reason of at least 2 characters is required.",
+            422,
+            {"note": ["Enter a cancellation reason."]},
+        )
+    if new_status == "CANCELLED" and len(clean_note) > 255:
+        raise AppError(
+            "VALIDATION_ERROR",
+            "Cancellation reason must be at most 255 characters.",
+            422,
+            {"note": ["Reason must be at most 255 characters."]},
+        )
+
+    if old_status in {"ACCEPTED", "ON_THE_WAY"} and new_status == "CANCELLED" and not current_app.config.get(
         "ALLOW_PROVIDER_OR_ADMIN_CANCEL_AFTER_ACCEPT", True
     ):
         raise AppError(
@@ -148,17 +165,19 @@ def transition_request_status(
         db.session.rollback()
         raise AppError("CONCURRENT_MODIFICATION", "Request status changed concurrently.", 409)
 
-    # Cancel any open OFFERED attempt if request was cancelled while PENDING
-    if old_status == "PENDING" and new_status == "CANCELLED":
+    if new_status == "CANCELLED":
         db.session.execute(
             update(ProviderAttempt)
-            .where(ProviderAttempt.request_id == req.id, ProviderAttempt.outcome == "OFFERED")
+            .where(
+                ProviderAttempt.request_id == req.id,
+                ProviderAttempt.outcome.in_(["OFFERED", "ACCEPTED"]),
+            )
             .values(outcome="CANCELLED", responded_at=now, updated_at=now)
         )
 
-    # Release provider capacity on COMPLETED or ACCEPTED -> CANCELLED
+    # A conditional request transition ensures this capacity is released only once.
     if req.assigned_provider_id is not None and (
-        new_status == "COMPLETED" or (old_status == "ACCEPTED" and new_status == "CANCELLED")
+        new_status == "COMPLETED" or new_status == "CANCELLED"
     ):
         _release_provider_capacity(req.assigned_provider_id, now)
 
@@ -168,7 +187,7 @@ def transition_request_status(
             old_status=old_status,
             new_status=new_status,
             actor_user_id=actor.id,
-            note=(note or "").strip()[:255] or None,
+            note=clean_note[:255] or None,
             created_at=now,
         )
     )
@@ -207,5 +226,137 @@ def transition_request_status(
         response_status=200,
         response_body=body,
     )
+    db.session.commit()
+    return 200, body
+
+
+def withdraw_assignment(
+    *,
+    actor: User,
+    request_id: int,
+    note: str,
+) -> tuple[int, dict]:
+    """Release an active assignment and reopen the request for another provider."""
+    clean_note = (note or "").strip()
+    req = db.session.get(BreakdownRequest, request_id)
+    if req is None:
+        raise AppError("NOT_FOUND", "Breakdown request not found.", 404)
+    if req.status not in {"ACCEPTED", "ON_THE_WAY"} or req.assigned_provider_id is None:
+        raise AppError(
+            "REQUEST_NOT_SWITCHABLE",
+            "Only an accepted or on-the-way assignment can be switched.",
+            409,
+        )
+
+    provider = db.session.get(ProviderProfile, req.assigned_provider_id)
+    is_owner = actor.id == req.customer_id
+    is_provider = provider is not None and actor.id == provider.user_id
+    is_admin = actor.role == "ADMIN"
+    if not (is_owner or is_provider or is_admin):
+        raise AppError("NOT_FOUND", "Breakdown request not found.", 404)
+    if actor.role == "PROVIDER" and not is_provider:
+        raise AppError("NOT_FOUND", "Breakdown request not found.", 404)
+    if actor.role == "CUSTOMER" and not is_owner:
+        raise AppError("NOT_FOUND", "Breakdown request not found.", 404)
+    if len(clean_note) < 2 or len(clean_note) > 255:
+        raise AppError(
+            "VALIDATION_ERROR",
+            "A reason between 2 and 255 characters is required.",
+            422,
+            {"note": ["Enter a reason between 2 and 255 characters."]},
+        )
+
+    attempt = (
+        db.session.query(ProviderAttempt)
+        .filter(
+            ProviderAttempt.request_id == req.id,
+            ProviderAttempt.provider_id == req.assigned_provider_id,
+            ProviderAttempt.outcome == "ACCEPTED",
+        )
+        .first()
+    )
+    if attempt is None:
+        raise AppError("REQUEST_ASSIGNMENT_INCONSISTENT", "Active provider assignment was not found.", 409)
+
+    now = _utcnow()
+    old_status = req.status
+    provider_id = req.assigned_provider_id
+    result = db.session.execute(
+        update(BreakdownRequest)
+        .where(
+            BreakdownRequest.id == req.id,
+            BreakdownRequest.status == old_status,
+            BreakdownRequest.assigned_provider_id == provider_id,
+        )
+        .values(status="PENDING", assigned_provider_id=None, updated_at=now)
+    )
+    if result.rowcount != 1:
+        db.session.rollback()
+        raise AppError("CONCURRENT_MODIFICATION", "Request assignment changed concurrently.", 409)
+
+    changed_attempt = db.session.execute(
+        update(ProviderAttempt)
+        .where(ProviderAttempt.id == attempt.id, ProviderAttempt.outcome == "ACCEPTED")
+        .values(outcome="CANCELLED", responded_at=now, rejection_reason=clean_note, updated_at=now)
+    )
+    if changed_attempt.rowcount != 1:
+        db.session.rollback()
+        raise AppError("CONCURRENT_MODIFICATION", "Provider response changed concurrently.", 409)
+
+    db.session.execute(
+        update(Quotation)
+        .where(
+            Quotation.request_id == req.id,
+            Quotation.provider_id == provider_id,
+            Quotation.status.in_(["PROPOSED", "ACCEPTED"]),
+        )
+        .values(status="VOIDED", decided_at=now)
+    )
+    _release_provider_capacity(provider_id, now)
+    db.session.add(
+        RequestStatusHistory(
+            request_id=req.id,
+            old_status=old_status,
+            new_status="PENDING",
+            actor_user_id=actor.id,
+            note=clean_note[:255],
+            created_at=now,
+        )
+    )
+    if is_admin:
+        log_audit(
+            actor_user_id=actor.id,
+            action="ADMIN_REASSIGN_REQUEST",
+            entity_type="BreakdownRequest",
+            entity_id=req.id,
+            metadata={"provider_id": provider_id, "reason": clean_note},
+            commit=False,
+        )
+
+    customer_message = f"Your request {req.reference_number} is open for another provider."
+    create_notification(
+        user_id=req.customer_id,
+        event_type="REQUEST_REOPENED",
+        title="Provider assignment released",
+        message=customer_message,
+        entity_type="BreakdownRequest",
+        entity_id=req.id,
+        commit=False,
+    )
+    if provider is not None and actor.id != provider.user_id:
+        create_notification(
+            user_id=provider.user_id,
+            event_type="ASSIGNMENT_CANCELLED",
+            title="Job assignment cancelled",
+            message=f"Your assignment for {req.reference_number} has been released.",
+            entity_type="BreakdownRequest",
+            entity_id=req.id,
+            commit=False,
+        )
+    db.session.flush()
+    db.session.expire_all()
+    updated_req = db.session.get(BreakdownRequest, request_id)
+    assert updated_req is not None
+    body = updated_req.to_dict()
     db.session.commit()
     return 200, body

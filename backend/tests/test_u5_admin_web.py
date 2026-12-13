@@ -59,8 +59,12 @@ def test_admin_u5_management_filters_and_csv_export(app, client):
     client.post("/login", data={"email": "u5a@example.com", "password": "Password123!"})
 
     assert "Pending Providers" in client.get("/admin/dashboard").get_data(as_text=True)
-    assert "Indiranagar Tow" in client.get("/admin/verification?status=PENDING_VERIFICATION").get_data(as_text=True)
-    assert "Indiranagar Tow" in client.get("/admin/providers?q=Indiranagar").get_data(as_text=True)
+    verification_page = client.get("/admin/verification?status=PENDING_VERIFICATION").get_data(as_text=True)
+    providers_page = client.get("/admin/providers?q=Indiranagar").get_data(as_text=True)
+    assert "Indiranagar Tow" in verification_page
+    assert "Waiting for approval" in verification_page
+    assert "Indiranagar Tow" in providers_page
+    assert "Waiting for approval" in providers_page
 
     # Suspend & reactivate user -> audit logged
     client.post("/admin/users", data={"user_id": str(cust_id), "action": "suspend"})

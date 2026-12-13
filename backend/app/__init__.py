@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import load_dotenv
@@ -30,13 +31,51 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     if config_overrides:
         app.config.update(config_overrides)
 
-    if app.config.get("ENV_NAME") == "production" and not app.config.get("SQLALCHEMY_DATABASE_URI"):
-        raise RuntimeError("DATABASE_URL must be set in production.")
+    if app.config.get("ENV_NAME") == "production":
+        required_secrets = {
+            "SECRET_KEY": "dev-only-insecure-secret-change-me",
+            "JWT_SECRET_KEY": "dev-only-jwt-secret-change-me",
+        }
+        for key, placeholder in required_secrets.items():
+            value = app.config.get(key)
+            normalized = str(value or "").strip().lower()
+            if not normalized or normalized == placeholder or any(
+                marker in normalized for marker in ("dev-only", "replace-with", "change-me", "placeholder")
+            ):
+                raise RuntimeError(f"{key} must be explicitly configured in production.")
+        database_url = app.config.get("SQLALCHEMY_DATABASE_URI", "")
+        if not database_url:
+            raise RuntimeError("DATABASE_URL must be set in production.")
+        if database_url.startswith("postgresql://"):
+            app.config["SQLALCHEMY_DATABASE_URI"] = database_url.replace(
+                "postgresql://", "postgresql+psycopg://", 1
+            )
+        if not app.config.get("UPLOAD_FOLDER") or not Path(app.config["UPLOAD_FOLDER"]).is_absolute():
+            raise RuntimeError("UPLOAD_FOLDER must be an absolute persistent path in production.")
+        public_base_url = str(app.config.get("PUBLIC_BASE_URL") or "").strip()
+        parsed_public_url = urlsplit(public_base_url)
+        try:
+            parsed_public_url.port
+        except ValueError as exc:
+            raise RuntimeError("PUBLIC_BASE_URL must be a trusted HTTPS origin in production.") from exc
+        if (
+            parsed_public_url.scheme != "https"
+            or not parsed_public_url.hostname
+            or parsed_public_url.username
+            or parsed_public_url.password
+            or parsed_public_url.path not in {"", "/"}
+            or parsed_public_url.query
+            or parsed_public_url.fragment
+        ):
+            raise RuntimeError("PUBLIC_BASE_URL must be a trusted HTTPS origin in production.")
 
     # Ensure instance and private upload directories exist
     Path(app.instance_path).mkdir(parents=True, exist_ok=True)
     if not app.config.get("TESTING"):
-        Path(app.config["UPLOAD_FOLDER"]).mkdir(parents=True, exist_ok=True)
+        upload_path = Path(app.config["UPLOAD_FOLDER"])
+        upload_path.mkdir(parents=True, exist_ok=True)
+        if app.config.get("ENV_NAME") == "production" and not upload_path.is_dir():
+            raise RuntimeError("Configured UPLOAD_FOLDER is not a directory.")
 
     # Initialize extensions
     db.init_app(app)
@@ -96,7 +135,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=()")
+        response.headers.setdefault("Permissions-Policy", "geolocation=(self), microphone=()")
         return response
 
     register_error_handlers(app)

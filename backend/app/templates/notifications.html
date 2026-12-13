@@ -32,7 +32,16 @@
                 <div class="small">{{ n.message }}</div>
                 <div class="small text-muted">{{ n.created_at | ist }}</div>
               </div>
-              {% if not n.is_read %}
+                <div class="d-flex gap-2">
+                {% if n.entity_id and n.entity_type in ['BreakdownRequest', 'request'] %}
+                  <form method="post" action="{{ url_for('web.notifications_page') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <input type="hidden" name="action" value="open_entity" />
+                    <input type="hidden" name="notification_id" value="{{ n.id }}" />
+                    <button type="submit" class="btn btn-primary btn-sm">Open Request</button>
+                  </form>
+                {% endif %}
+                {% if not n.is_read %}
                 <form method="post" action="{{ url_for('web.notifications_page') }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                   <input type="hidden" name="action" value="read_one" />
@@ -40,6 +49,7 @@
                   <button type="submit" class="btn btn-outline-secondary btn-sm">Mark Read</button>
                 </form>
               {% endif %}
+              </div>
             </div>
           </div>
         </div>

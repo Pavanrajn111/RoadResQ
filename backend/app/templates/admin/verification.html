@@ -14,7 +14,9 @@
         <label for="status" class="form-label small fw-semibold">Status</label>
         <select id="status" name="status" class="form-select">
           {% for st in ['PENDING_VERIFICATION', 'APPROVED', 'REJECTED', 'SUSPENDED', 'ALL'] %}
-            <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+            <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>
+              {{ 'Waiting for approval' if st == 'PENDING_VERIFICATION' else ('All statuses' if st == 'ALL' else st.replace('_', ' ')|title) }}
+            </option>
           {% endfor %}
         </select>
       </div>
@@ -37,6 +39,21 @@
                   {% if p.verification_note %}
                     <p class="small text-muted mb-0">Note: {{ p.verification_note }}</p>
                   {% endif %}
+                  {% for document in documents_by_provider.get(p.id, []) %}
+                    <div class="small mt-2 d-flex flex-wrap gap-2 align-items-center">
+                      <a href="{{ url_for('web.admin_provider_document_download', document_id=document.id) }}">{{ document.document_type.replace('_', ' ').title() }} — {{ document.original_filename }}</a>
+                      {{ status_chip(document.status) }}
+                      {% if document.status == 'PENDING' %}
+                        <form method="post" action="{{ url_for('web.admin_provider_document_decision', document_id=document.id) }}" class="d-inline">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                          <button type="submit" name="decision" value="APPROVE" class="btn btn-success btn-sm">Approve file</button>
+                          <button type="submit" name="decision" value="REJECT" class="btn btn-outline-danger btn-sm">Reject file</button>
+                        </form>
+                      {% endif %}
+                    </div>
+                  {% else %}
+                    <div class="small text-warning mt-2">No verification documents submitted.</div>
+                  {% endfor %}
                 </div>
                 {{ status_chip(p.verification_status) }}
               </div>

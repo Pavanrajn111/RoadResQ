@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import create_app
 from app.extensions import db
+from app.models.complaint import Complaint
 from app.models.notification import Notification
 from app.models.provider import ProviderArea, ProviderProfile, ProviderService, ServiceCategory
 from app.models.request import (
@@ -512,6 +513,22 @@ def seed_data() -> None:
             "request",
             req_comp.id,
             is_read=True,
+        )
+
+    completed_demo = BreakdownRequest.query.filter_by(reference_number="RRQ-DEMO-COMP01").first()
+    if completed_demo is not None and Complaint.query.filter_by(
+        request_id=completed_demo.id,
+        reporter_user_id=asha.id,
+        subject="Arrival time follow-up",
+    ).first() is None:
+        db.session.add(
+            Complaint(
+                request_id=completed_demo.id,
+                reporter_user_id=asha.id,
+                subject="Arrival time follow-up",
+                description="Please review the arrival-time estimate and communication for this completed demo service.",
+                status="IN_REVIEW",
+            )
         )
 
     db.session.commit()

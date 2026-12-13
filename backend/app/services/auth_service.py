@@ -100,6 +100,7 @@ def create_access_token(user: User) -> tuple[str, int]:
     payload = {
         "sub": str(user.id),
         "role": user.role,
+        "ver": user.auth_version,
         "type": "access",
         "iat": int(now.timestamp()),
         "exp": int(exp.timestamp()),

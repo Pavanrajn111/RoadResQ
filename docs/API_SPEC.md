@@ -33,6 +33,30 @@ Shared REST API for the RoadResQ Web and Android clients. Updated before impleme
   - `401`: Invalid credentials or inactive account (`ErrorResponse`)
   - `429`: Too many login attempts (`ErrorResponse`)
 
+### `POST /auth/forgot-password`
+- **Summary:** Send a time-limited, single-use password reset link by email
+- **Tag:** Auth | **Operation ID:** `requestPasswordReset` | **Auth:** Public / Optional
+- **Request Body:** `object`
+- **Responses:**
+  - `200`: Generic response that does not disclose account existence (`MessageResponse`)
+  - `503`: Email delivery is not configured or unavailable (`ErrorResponse`)
+
+### `POST /auth/reset-password`
+- **Summary:** Consume a single-use password reset token
+- **Tag:** Auth | **Operation ID:** `resetPassword` | **Auth:** Public / Optional
+- **Request Body:** `object`
+- **Responses:**
+  - `200`: Password updated and all previous sessions invalidated (`MessageResponse`)
+  - `400`: Reset token invalid, expired, or already used (`ErrorResponse`)
+
+### `POST /auth/change-password`
+- **Summary:** Change the authenticated user's password
+- **Tag:** Auth | **Operation ID:** `changePassword` | **Auth:** Required
+- **Request Body:** `object`
+- **Responses:**
+  - `200`: Password updated and previous sessions invalidated (`MessageResponse`)
+  - `422`: Current password or new password is invalid (`ErrorResponse`)
+
 ### `POST /auth/refresh`
 - **Summary:** Rotate refresh token and issue a new access token
 - **Tag:** Auth | **Operation ID:** `refreshToken` | **Auth:** Public / Optional
@@ -273,6 +297,14 @@ Shared REST API for the RoadResQ Web and Android clients. Updated before impleme
   - `200`: Request details (`BreakdownRequestSchema`)
   - `404`: Request not found (`ErrorResponse`)
 
+### `GET /requests/{request_id}/updates`
+- **Summary:** Get request, provider-attempt and quotation state for client polling
+- **Tag:** Requests | **Operation ID:** `getRequestUpdates` | **Auth:** Required
+- **Parameters:**
+  - `request_id` (path, required=True)
+- **Responses:**
+  - `200`: Current request and live lifecycle state (`object`)
+
 ### `GET /requests/{request_id}/photo`
 - **Summary:** Download breakdown photo (owner, assigned provider, or admin only)
 - **Tag:** Requests | **Operation ID:** `getBreakdownRequestPhoto` | **Auth:** Required
@@ -379,6 +411,16 @@ Shared REST API for the RoadResQ Web and Android clients. Updated before impleme
   - `200`: Request cancelled (`BreakdownRequestSchema`)
   - `409`: Cancellation blocked in current state (`ErrorResponse`)
 
+### `POST /requests/{request_id}/switch-provider`
+- **Summary:** Release an accepted or on-the-way provider and reopen matching
+- **Tag:** Requests | **Operation ID:** `switchRequestProvider` | **Auth:** Required
+- **Parameters:**
+  - `request_id` (path, required=True)
+- **Request Body:** `object`
+- **Responses:**
+  - `200`: Request reopened and previous assignment released (`BreakdownRequestSchema`)
+  - `409`: Request cannot be switched in its current state (`ErrorResponse`)
+
 ### `GET /requests/{request_id}/history`
 - **Summary:** Get timestamped status history for a request
 - **Tag:** Requests | **Operation ID:** `getRequestHistory` | **Auth:** Required
@@ -442,6 +484,84 @@ Shared REST API for the RoadResQ Web and Android clients. Updated before impleme
 - **Responses:**
   - `200`: Paginated providers (`ProviderListResponse`)
 
+### `GET /providers/me/documents`
+- **Summary:** List verification documents uploaded by the current provider
+- **Tag:** Providers | **Operation ID:** `listMyProviderDocuments` | **Auth:** Required
+- **Responses:**
+  - `200`: Provider verification documents (`object`)
+
+### `POST /providers/me/documents`
+- **Summary:** Upload a private provider verification document
+- **Tag:** Providers | **Operation ID:** `uploadProviderDocument` | **Auth:** Required
+- **Request Body:** `—`
+- **Responses:**
+  - `201`: Document uploaded for review (`ProviderDocument`)
+  - `422`: Missing or invalid document (`ErrorResponse`)
+
+### `POST /admin/provider-documents/{document_id}/decision`
+- **Summary:** Approve or reject a provider verification document
+- **Tag:** Admin | **Operation ID:** `decideProviderDocument` | **Auth:** Required
+- **Parameters:**
+  - `document_id` (path, required=True)
+- **Request Body:** `object`
+- **Responses:**
+  - `200`: Document review recorded (`ProviderDocument`)
+  - `404`: Document not found (`—`)
+
+### `GET /admin/provider-documents/{document_id}/file`
+- **Summary:** Download a private provider document for review
+- **Tag:** Admin | **Operation ID:** `downloadProviderDocument` | **Auth:** Required
+- **Parameters:**
+  - `document_id` (path, required=True)
+- **Responses:**
+  - `200`: Original verification file (`—`)
+  - `404`: Document not found (`—`)
+
+### `GET /admin/analytics`
+- **Summary:** Get request counts and response-time analytics
+- **Tag:** Admin | **Operation ID:** `getAdminRequestAnalytics` | **Auth:** Required
+- **Responses:**
+  - `200`: Aggregate request analytics (`object`)
+
+### `POST /admin/requests/{request_id}/reassign`
+- **Summary:** Reassign an eligible request to another provider
+- **Tag:** Admin | **Operation ID:** `reassignAdminRequest` | **Auth:** Required
+- **Parameters:**
+  - `request_id` (path, required=True)
+- **Request Body:** `object`
+- **Responses:**
+  - `200`: Request reassigned (`BreakdownRequestSchema`)
+  - `409`: Request cannot be reassigned in its current state (`—`)
+
+### `POST /requests/{request_id}/complaints`
+- **Summary:** Submit a complaint for an authorized request
+- **Tag:** Complaints | **Operation ID:** `createRequestComplaint` | **Auth:** Required
+- **Parameters:**
+  - `request_id` (path, required=True)
+- **Request Body:** `object`
+- **Responses:**
+  - `201`: Complaint created (`Complaint`)
+  - `422`: Invalid complaint details (`—`)
+
+### `GET /admin/complaints`
+- **Summary:** List complaints for administrative review
+- **Tag:** Complaints | **Operation ID:** `listAdminComplaints` | **Auth:** Required
+- **Parameters:**
+  - `page` (query, required=False)
+  - `per_page` (query, required=False)
+- **Responses:**
+  - `200`: Paginated complaints (`object`)
+
+### `PATCH /admin/complaints/{complaint_id}`
+- **Summary:** Update complaint status and administrative note
+- **Tag:** Complaints | **Operation ID:** `updateAdminComplaint` | **Auth:** Required
+- **Parameters:**
+  - `complaint_id` (path, required=True)
+- **Request Body:** `object`
+- **Responses:**
+  - `200`: Complaint updated (`Complaint`)
+  - `404`: Complaint not found (`—`)
+
 ### `GET /notifications`
 - **Summary:** List authenticated user's in-app notifications (paginated)
 - **Tag:** Notifications | **Operation ID:** `listNotifications` | **Auth:** Required
@@ -485,6 +605,28 @@ Shared REST API for the RoadResQ Web and Android clients. Updated before impleme
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `message` | `string` | Yes |  |
+
+### `ProviderDocument`
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | `integer` | Yes |  |
+| `provider_id` | `integer` | Yes |  |
+| `document_type` | `string` | Yes |  |
+| `original_filename` | `string` | Yes |  |
+| `status` | `string` | Yes |  |
+| `review_note` | `string (nullable)` | No |  |
+
+### `Complaint`
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | `integer` | Yes |  |
+| `request_id` | `integer` | Yes |  |
+| `reporter_user_id` | `integer` | Yes |  |
+| `subject` | `string` | Yes |  |
+| `description` | `string` | Yes |  |
+| `status` | `string` | Yes |  |
+| `admin_note` | `string (nullable)` | No |  |
+| `resolved_by_user_id` | `integer (nullable)` | No |  |
 
 ### `PaginationMeta`
 | Field | Type | Required | Notes |

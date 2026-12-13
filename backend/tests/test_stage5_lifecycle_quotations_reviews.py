@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from app.extensions import db
 from app.models.provider import ProviderArea, ProviderProfile, ProviderService, ServiceCategory
-from app.models.request import Quotation, Vehicle
+from app.models.request import ProviderAttempt, Quotation, Vehicle
 from app.models.user import User
 from app.services.auth_service import hash_password, issue_token_pair, register_user
 
@@ -85,12 +85,13 @@ def test_full_quotation_status_machine_summary_and_review_flow(app, client):
         == 409
     )
 
-    # Customer cannot mark status (403) or cancel after ACCEPTED (403)
+    # Customer cannot mark provider status, and a cancellation needs a reason.
     assert (
         client.post(f"/api/v1/provider/requests/{req_id}/status", headers=ch, json={"status": "ON_THE_WAY"}).status_code
         == 403
     )
-    assert client.post(f"/api/v1/requests/{req_id}/cancel", headers=ch).status_code == 403
+    missing_reason = client.post(f"/api/v1/requests/{req_id}/cancel", headers=ch)
+    assert missing_reason.status_code == 422
 
     # ACCEPTED -> ON_THE_WAY
     assert (
@@ -189,7 +190,36 @@ def test_provider_cancel_after_accept_releases_capacity(app, client):
     with app.app_context():
         req_id, prov_id, ch, ph, _ = _bootstrap_accepted_request(client, requires_quotation=False)
 
+    on_the_way = client.post(
+        f"/api/v1/provider/requests/{req_id}/status",
+        headers=ph,
+        json={"status": "ON_THE_WAY"},
+    )
+    assert on_the_way.status_code == 200
     cancel = client.post(f"/api/v1/requests/{req_id}/cancel", headers=ph, json={"note": "Truck breakdown"})
+    assert cancel.status_code == 200
+    assert cancel.get_json()["status"] == "PENDING"
+
+    with app.app_context():
+        prov = db.session.get(ProviderProfile, prov_id)
+        assert prov is not None
+        assert prov.active_job_count == 0
+        assert prov.availability_status == "AVAILABLE"
+        attempt = db.session.query(ProviderAttempt).filter_by(
+            request_id=req_id, provider_id=prov_id
+        ).one()
+        assert attempt.outcome == "CANCELLED"
+
+
+def test_customer_cancellation_after_acceptance_releases_capacity(app, client):
+    with app.app_context():
+        req_id, prov_id, ch, _, _ = _bootstrap_accepted_request(client, requires_quotation=False)
+
+    cancel = client.post(
+        f"/api/v1/requests/{req_id}/cancel",
+        headers=ch,
+        json={"note": "Plans changed"},
+    )
     assert cancel.status_code == 200
     assert cancel.get_json()["status"] == "CANCELLED"
 
@@ -197,4 +227,3 @@ def test_provider_cancel_after_accept_releases_capacity(app, client):
         prov = db.session.get(ProviderProfile, prov_id)
         assert prov is not None
         assert prov.active_job_count == 0
-        assert prov.availability_status == "AVAILABLE"

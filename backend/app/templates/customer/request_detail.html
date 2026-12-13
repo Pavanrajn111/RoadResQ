@@ -28,6 +28,7 @@
           <dd class="col-sm-9">
             <strong>{{ assigned_provider.business_name }}</strong>
             · Contact: <a href="tel:{{ assigned_provider_user.phone }}">{{ assigned_provider_user.phone }}</a>
+            <a class="btn btn-success btn-sm ms-2" href="https://wa.me/{{ assigned_provider_user.phone|replace('+', '')|replace(' ', '') }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
           </dd>
         {% endif %}
         {% if req.photo_path %}
@@ -38,15 +39,34 @@
         {% endif %}
       </dl>
 
-      {% if req.status == 'PENDING' %}
+      {% if req.status in ['PENDING', 'ACCEPTED', 'ON_THE_WAY'] %}
         <form
           method="post"
           action="{{ url_for('web.customer_request_detail', request_id=req.id) }}"
-          data-confirm="Cancel this pending breakdown request?"
+          data-confirm="Cancel this breakdown request?"
+          class="d-flex flex-wrap gap-2 align-items-end"
         >
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
           <input type="hidden" name="action" value="cancel" />
+          <label class="small" for="cancelReason">Reason
+            <input id="cancelReason" name="note" class="form-control form-control-sm" maxlength="255" minlength="2" required placeholder="Why are you cancelling?" />
+          </label>
           <button type="submit" class="btn btn-outline-danger btn-sm">Cancel Request</button>
+        </form>
+      {% endif %}
+      {% if assigned_provider and req.status in ['ACCEPTED', 'ON_THE_WAY'] %}
+        <form
+          method="post"
+          action="{{ url_for('web.customer_request_detail', request_id=req.id) }}"
+          data-confirm="Release this provider and reopen the request for another eligible provider?"
+          class="d-flex flex-wrap gap-2 align-items-end mt-2"
+        >
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="switch_provider" />
+          <label class="small" for="switchReason">Switch provider reason
+            <input id="switchReason" name="note" class="form-control form-control-sm" maxlength="255" required placeholder="Reason for switching" />
+          </label>
+          <button type="submit" class="btn btn-outline-warning btn-sm">Switch Provider</button>
         </form>
       {% endif %}
     </div>
@@ -67,7 +87,7 @@
             <span>
               Provider response deadline:
               <strong id="offerCountdown" data-seconds="{{ active_attempt.seconds_remaining() }}">
-                {{ active_attempt.seconds_remaining() }}s
+                {{ '%d:%02d'|format(active_attempt.seconds_remaining() // 60, active_attempt.seconds_remaining() % 60) }}
               </strong>
               remaining (response window, not an arrival ETA).
             </span>
@@ -158,6 +178,17 @@
     <div class="card mb-4 border-success">
       <div class="card-body p-4">
         <h2 class="h5 fw-bold mb-3"><i class="bi bi-patch-check-fill text-success me-2" aria-hidden="true"></i>Service Summary &amp; Review</h2>
+    <button type="button" class="btn btn-outline-secondary btn-sm mb-3" onclick="window.print()">Print Bill</button>
+    <dl class="row rr-print-bill">
+      <dt class="col-sm-3">Reference</dt><dd class="col-sm-9">{{ req.reference_number }}</dd>
+      <dt class="col-sm-3">Service</dt><dd class="col-sm-9">{{ req.category.name }}</dd>
+      <dt class="col-sm-3">Vehicle</dt><dd class="col-sm-9">{{ req.vehicle.make }} {{ req.vehicle.model }} ({{ req.vehicle.registration_number }})</dd>
+      <dt class="col-sm-3">Location</dt><dd class="col-sm-9">{{ req.locality }} ({{ req.pin_code }})</dd>
+      {% for q in quotations if q.status == 'ACCEPTED' %}
+        <dt class="col-sm-3">Accepted quotation</dt><dd class="col-sm-9">{{ q.amount | paise }} — v{{ q.version }}</dd>
+      {% endfor %}
+      <dt class="col-sm-3">Status</dt><dd class="col-sm-9">Completed</dd>
+    </dl>
         {% if review %}
           <p class="mb-0">
             <strong>Your Rating:</strong> {{ review.rating }}/5
@@ -188,6 +219,20 @@
             </div>
           </form>
         {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  {% if req.status != 'CANCELLED' %}
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h6 fw-bold">Report a service complaint</h2>
+        <form method="post" action="{{ url_for('web.submit_complaint_web', request_id=req.id) }}" class="row g-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <div class="col-md-4"><label class="form-label" for="complaintSubject">Subject</label><input id="complaintSubject" name="subject" class="form-control" minlength="3" maxlength="120" required /></div>
+          <div class="col-md-8"><label class="form-label" for="complaintDescription">Details</label><textarea id="complaintDescription" name="description" class="form-control" minlength="10" maxlength="4000" required></textarea></div>
+          <div class="col-12"><button class="btn btn-outline-primary" type="submit">Submit complaint</button></div>
+        </form>
       </div>
     </div>
   {% endif %}
@@ -262,15 +307,30 @@
       }
       if (compareBody && finalSel.length === 2) {
         const [a, b] = finalSel;
-        compareBody.innerHTML =
-          `<div class="table-responsive"><table class="table table-bordered mb-0">
-            <thead><tr><th>Attribute</th><th>${a.dataset.name}</th><th>${b.dataset.name}</th></tr></thead>
-            <tbody>
-              <tr><td>Estimate</td><td>${a.dataset.price}</td><td>${b.dataset.price}</td></tr>
-              <tr><td>Rating</td><td>${a.dataset.rating}</td><td>${b.dataset.rating}</td></tr>
-              <tr><td>Match Reason</td><td>${a.dataset.why}</td><td>${b.dataset.why}</td></tr>
-            </tbody>
-          </table></div>`;
+        const wrapper = document.createElement("div");
+        wrapper.className = "table-responsive";
+        const table = document.createElement("table");
+        table.className = "table table-bordered mb-0";
+        const head = table.createTHead().insertRow();
+        ["Attribute", a.dataset.name, b.dataset.name].forEach((value) => {
+          const cell = document.createElement("th");
+          cell.textContent = value || "";
+          head.appendChild(cell);
+        });
+        const body = table.createTBody();
+        [
+          ["Estimate", a.dataset.price, b.dataset.price],
+          ["Rating", a.dataset.rating, b.dataset.rating],
+          ["Match Reason", a.dataset.why, b.dataset.why],
+        ].forEach((values) => {
+          const row = body.insertRow();
+          values.forEach((value) => {
+            const cell = row.insertCell();
+            cell.textContent = value || "";
+          });
+        });
+        wrapper.appendChild(table);
+        compareBody.replaceChildren(wrapper);
       }
     }
     checks.forEach((c) => c.addEventListener("change", updateCompare));
@@ -284,29 +344,35 @@
           secs -= 1;
           const m = Math.floor(secs / 60);
           const s = secs % 60;
-          cd.textContent = m > 0 ? `${m}m ${s}s` : `${s}s`;
+          cd.textContent = `${m}:${String(s).padStart(2, "0")}`;
         }
       }, 1000);
     }
 
     // Status polling (pauses when hidden, stops at terminal state)
     const terminal = new Set(["COMPLETED", "CANCELLED"]);
-    const currentStatus = "{{ req.status }}";
+    let currentStatus = "{{ req.status }}";
     const reqId = {{ req.id }};
+    let attemptSnapshot = {{ attempts|sort(attribute='id')|map(attribute='outcome')|list|tojson }};
+    let quotationSnapshot = {{ quotations|sort(attribute='id')|map(attribute='status')|list|tojson }};
     if (terminal.has(currentStatus)) return;
 
     const timer = setInterval(async () => {
       if (document.hidden) return;
       try {
-        const res = await fetch(`/api/v1/requests/${reqId}`, { credentials: "same-origin" });
+        const res = await fetch(`/api/v1/requests/${reqId}/updates`, { credentials: "same-origin" });
         if (!res.ok) return;
         const data = await res.json();
         const lastEl = document.getElementById("lastUpdated");
         if (lastEl) lastEl.textContent = "Last updated: " + new Date().toLocaleTimeString("en-IN");
-        if (data.status && data.status !== currentStatus) {
+        const attemptState = data.attempts.map((item) => item.outcome).join(",");
+        const quotationState = data.quotations.map((item) => item.status).join(",");
+        const oldAttemptState = attemptSnapshot.join(",");
+        const oldQuotationState = quotationSnapshot.join(",");
+        if (data.request.status !== currentStatus || attemptState !== oldAttemptState || quotationState !== oldQuotationState) {
           window.location.reload();
         }
-        if (terminal.has(data.status)) clearInterval(timer);
+        if (terminal.has(data.request.status)) clearInterval(timer);
       } catch (_) {}
     }, 5000);
   })();

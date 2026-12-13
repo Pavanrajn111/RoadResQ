@@ -34,7 +34,10 @@
               {% if att.outcome == 'OFFERED' %}
                 <div class="alert alert-warning py-2 small mb-3">
                   <i class="bi bi-clock-history me-1" aria-hidden="true"></i>
-                  Response window remaining: <strong>{{ att.seconds_remaining() }}s</strong>
+                  Response window remaining:
+                  <strong class="rr-offer-countdown" data-seconds="{{ att.seconds_remaining() }}">
+                    {{ '%d:%02d'|format(att.seconds_remaining() // 60, att.seconds_remaining() % 60) }}
+                  </strong>
                 </div>
                 <div class="d-flex flex-wrap gap-2 align-items-center">
                   <form method="post" action="{{ url_for('web.provider_requests') }}">
@@ -63,4 +66,48 @@
   {% else %}
     {{ empty_state("No Requests Here", "No requests match the selected tab right now.", "bi-inbox") }}
   {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    let snapshot = {{ offer_snapshot|map(attribute='id')|list|tojson }};
+    let states = {{ offer_snapshot|map(attribute='outcome')|list|tojson }};
+    let statuses = {{ offer_snapshot|map(attribute='status')|list|tojson }};
+    const countdowns = Array.from(document.querySelectorAll(".rr-offer-countdown"));
+    countdowns.forEach((element) => {
+      let seconds = Number(element.dataset.seconds || 0);
+      window.setInterval(() => {
+        if (document.hidden || seconds <= 0) return;
+        seconds -= 1;
+        element.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+      }, 1000);
+    });
+
+    window.setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const response = await fetch("{{ url_for('web.provider_request_updates', tab=tab) }}", { credentials: "same-origin" });
+        if (!response.ok) return;
+        const data = await response.json();
+        const offers = data.items;
+        const nextIds = offers.map((item) => item.attempt_id);
+        const nextStates = offers.map((item) => item.outcome);
+        const nextStatuses = offers.map((item) => item.status);
+        const oldOffered = new Set(snapshot.filter((_, index) => states[index] === "OFFERED"));
+        const hasNewOffer = offers.some((item) => item.outcome === "OFFERED" && !oldOffered.has(item.attempt_id));
+        if (hasNewOffer) {
+          window.alert("RoadResQ: You have a new provider offer. The response window is running.");
+        }
+        if (
+          nextIds.join(",") !== snapshot.join(",") ||
+          nextStates.join(",") !== states.join(",") ||
+          nextStatuses.join(",") !== statuses.join(",")
+        ) {
+          window.location.reload();
+        }
+      } catch (_) {}
+    }, 5000);
+  })();
+</script>
 {% endblock %}

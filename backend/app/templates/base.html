@@ -19,7 +19,7 @@
       })();
     </script>
   </head>
-  <body>
+  <body class="{{ 'rr-mobile-nav-enabled' if current_user and current_user.role in ['CUSTOMER', 'PROVIDER'] else '' }}">
     <a class="visually-hidden-focusable p-2 bg-warning text-dark fw-bold" href="#main-content">
       Skip to main content
     </a>
@@ -108,6 +108,12 @@
                   <a class="nav-link {% if ep == 'web.admin_requests' %}active{% endif %}" href="{{ url_for('web.admin_requests') }}">Requests</a>
                 </li>
                 <li class="nav-item">
+                  <a class="nav-link {% if ep == 'web.admin_analytics' %}active{% endif %}" href="{{ url_for('web.admin_analytics') }}">Analytics</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link {% if ep == 'web.admin_complaints' %}active{% endif %}" href="{{ url_for('web.admin_complaints') }}">Complaints</a>
+                </li>
+                <li class="nav-item">
                   <a class="nav-link {% if ep == 'web.admin_audit' %}active{% endif %}" href="{{ url_for('web.admin_audit') }}">Audit</a>
                 </li>
               {% endif %}
@@ -158,6 +164,7 @@
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="rrProfileMenu">
                   <li><span class="dropdown-item-text small text-muted">Role: {{ current_user.role }}</span></li>
+                  <li><a class="dropdown-item" href="{{ url_for('web.change_password_page') }}"><i class="bi bi-key me-1" aria-hidden="true"></i>Change Password</a></li>
                   {% if current_user.role == 'CUSTOMER' %}
                     <li><a class="dropdown-item" href="{{ url_for('web.customer_profile') }}"><i class="bi bi-person me-1" aria-hidden="true"></i>My Profile</a></li>
                   {% elif current_user.role == 'PROVIDER' %}
@@ -233,6 +240,41 @@
       </div>
       {% endblock %}
     </main>
+
+    {% if current_user and current_user.role in ['CUSTOMER', 'PROVIDER'] %}
+      <nav class="rr-mobile-bottom-nav d-lg-none" aria-label="Mobile primary navigation">
+        <ul class="container list-unstyled d-flex align-items-stretch justify-content-around mb-0">
+          {% if current_user.role == 'CUSTOMER' %}
+            {% set mobile_items = [
+              ('web.customer_dashboard', 'bi-house', 'Home'),
+              ('web.customer_request_new', 'bi-plus-circle', 'Get help'),
+              ('web.customer_requests', 'bi-list-check', 'Requests'),
+              ('web.customer_profile', 'bi-person', 'Profile')
+            ] %}
+          {% else %}
+            {% set mobile_items = [
+              ('web.provider_dashboard', 'bi-house', 'Home'),
+              ('web.provider_requests', 'bi-inbox', 'Requests'),
+              ('web.provider_services', 'bi-geo-alt', 'Services'),
+              ('web.provider_profile', 'bi-person', 'Profile')
+            ] %}
+          {% endif %}
+          {% for endpoint, icon, label in mobile_items %}
+            {% set active = request.endpoint == endpoint or (label == 'Requests' and request.endpoint in ['web.customer_request_detail', 'web.provider_job_detail']) %}
+            <li class="flex-fill">
+              <a
+                class="rr-mobile-bottom-link {% if active %}active{% endif %}"
+                href="{{ url_for(endpoint) }}"
+                {% if active %}aria-current="page"{% endif %}
+              >
+                <i class="bi {{ icon }}" aria-hidden="true"></i>
+                <span>{{ label }}</span>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </nav>
+    {% endif %}
 
     <footer class="rr-footer py-3 mt-auto">
       <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 small">

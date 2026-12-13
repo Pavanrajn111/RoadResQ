@@ -181,6 +181,20 @@ class CustomerRepository {
     });
   }
 
+  Future<BreakdownRequestModel> switchProvider({
+    required int requestId,
+    required String note,
+  }) async {
+    return _client.guard(() async {
+      final resp = await _client.dio.post<Map<String, dynamic>>(
+        '/requests/$requestId/switch-provider',
+        data: {'note': note.trim()},
+        options: Options(headers: {'Idempotency-Key': _uuid.v4()}),
+      );
+      return BreakdownRequestModel.fromJson(resp.data!);
+    });
+  }
+
   Future<List<QuotationModel>> listQuotations(int requestId) async {
     return _client.guard(() async {
       final resp = await _client.dio.get<Map<String, dynamic>>('/requests/$requestId/quotations');

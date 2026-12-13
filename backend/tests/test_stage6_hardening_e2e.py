@@ -6,7 +6,9 @@ from datetime import datetime, timezone
 
 import pytest
 
+from app import create_app
 from app.extensions import db
+from app.models.complaint import Complaint
 from app.models.provider import ProviderProfile, ServiceCategory
 from app.models.request import Vehicle
 from app.models.user import User
@@ -20,7 +22,7 @@ def test_security_headers_present_on_web_and_api(client):
         assert resp.headers.get("X-Content-Type-Options") == "nosniff"
         assert resp.headers.get("X-Frame-Options") == "DENY"
         assert resp.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
-        assert "geolocation=()" in (resp.headers.get("Permissions-Policy") or "")
+        assert "geolocation=(self)" in (resp.headers.get("Permissions-Policy") or "")
 
 
 def test_accessibility_skip_link_and_safety_notice(client):
@@ -48,6 +50,7 @@ def test_seed_data_is_idempotent_with_bengaluru_demo_records(app):
         assert db.session.query(ServiceCategory).count() == 5
         assert db.session.query(ProviderProfile).count() == 4
         assert db.session.query(Vehicle).count() == 3
+        assert db.session.query(Complaint).filter_by(subject="Arrival time follow-up").count() == 1
 
         approved = (
             db.session.query(ProviderProfile)
@@ -68,3 +71,18 @@ def test_reset_db_refuses_production(monkeypatch):
     with pytest.raises(SystemExit) as exc:
         reset_db()
     assert "REFUSED" in str(exc.value)
+
+
+def test_production_requires_trusted_https_public_origin(tmp_path):
+    with pytest.raises(RuntimeError, match="PUBLIC_BASE_URL"):
+        create_app(
+            "production",
+            {
+                "SECRET_KEY": "test-secret",
+                "JWT_SECRET_KEY": "test-jwt-secret",
+                "SQLALCHEMY_DATABASE_URI": "sqlite:///roadresq-test.db",
+                "UPLOAD_FOLDER": str(tmp_path),
+                "PUBLIC_BASE_URL": "http://attacker.example",
+                "TESTING": True,
+            },
+        )

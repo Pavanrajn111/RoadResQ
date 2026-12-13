@@ -103,7 +103,7 @@ def select_provider_for_request(
         return cached
 
     req = db.session.get(BreakdownRequest, request_id)
-    if req is None or req.customer_id != customer.id:
+    if req is None or (req.customer_id != customer.id and customer.role != "ADMIN"):
         raise AppError("NOT_FOUND", "Breakdown request not found.", 404)
 
     if req.status != "PENDING":

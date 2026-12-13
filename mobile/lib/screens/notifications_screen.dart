@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../core/network/api_exception.dart';
 import '../models/domain_models.dart';
@@ -84,6 +85,22 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                 ),
                               ),
                               subtitle: Text(n.message),
+                              onTap: n.entityId == null
+                                  ? null
+                                  : () async {
+                                      if (!n.isRead) {
+                                        await ref.read(notificationRepositoryProvider).markRead(n.id);
+                                      }
+                                      final user = ref.read(authStateProvider).valueOrNull;
+                                      if (!context.mounted || user == null) return;
+                                      if (n.entityType == 'BreakdownRequest' || n.entityType == 'request') {
+                                        if (user.role == 'CUSTOMER') {
+                                          context.push('/customer/requests/${n.entityId}');
+                                        } else if (user.role == 'PROVIDER') {
+                                          context.push('/provider/requests/${n.entityId}');
+                                        }
+                                      }
+                                    },
                               trailing: n.isRead
                                   ? null
                                   : IconButton(

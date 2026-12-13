@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "components/_macros.html" import page_header, status_chip %}
+
+{% block content %}
+  {{ page_header("Complaint Handling", "Review customer and provider complaints linked to service requests.") }}
+  {% for complaint in complaints %}
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between gap-2">
+          <div>
+            <h2 class="h6 fw-bold mb-1">{{ complaint.subject }}</h2>
+            <p class="small text-muted">Request #{{ complaint.request_id }} · Reporter #{{ complaint.reporter_user_id }} · {{ complaint.created_at | ist }}</p>
+          </div>
+          {{ status_chip(complaint.status) }}
+        </div>
+        <p>{{ complaint.description }}</p>
+        <form method="post" class="row g-2 align-items-end">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="complaint_id" value="{{ complaint.id }}" />
+          <div class="col-md-3">
+            <label class="form-label" for="status{{ complaint.id }}">Status</label>
+            <select id="status{{ complaint.id }}" name="status" class="form-select">
+              {% for status in ['OPEN', 'IN_REVIEW', 'RESOLVED'] %}
+                <option value="{{ status }}" {% if complaint.status == status %}selected{% endif %}>{{ status.replace('_', ' ').title() }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-7">
+            <label class="form-label" for="note{{ complaint.id }}">Admin note</label>
+            <input id="note{{ complaint.id }}" name="admin_note" value="{{ complaint.admin_note or '' }}" maxlength="4000" class="form-control" />
+          </div>
+          <div class="col-md-2"><button type="submit" class="btn rr-btn-primary w-100">Save</button></div>
+        </form>
+      </div>
+    </div>
+  {% else %}
+    <div class="alert alert-info">No complaints have been submitted.</div>
+  {% endfor %}
+{% endblock %}

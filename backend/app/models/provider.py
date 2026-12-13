@@ -178,3 +178,46 @@ class ProviderArea(db.Model):
             "locality": self.locality,
             "is_active": self.is_active,
         }
+
+
+class ProviderDocument(db.Model):
+    """Private verification document uploaded by a service provider."""
+
+    __tablename__ = "provider_documents"
+    __table_args__ = (
+        CheckConstraint(
+            "document_type IN ('ID', 'SHOP_PHOTO', 'LICENSE')",
+            name="ck_provider_document_type",
+        ),
+        CheckConstraint(
+            "status IN ('PENDING', 'APPROVED', 'REJECTED')",
+            name="ck_provider_document_status",
+        ),
+        UniqueConstraint("provider_id", "document_type", name="uq_provider_document_type"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    provider_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("provider_profiles.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    document_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    stored_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="PENDING")
+    review_note: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "provider_id": self.provider_id,
+            "document_type": self.document_type,
+            "original_filename": self.original_filename,
+            "status": self.status,
+            "review_note": self.review_note,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }

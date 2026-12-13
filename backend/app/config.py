@@ -34,6 +34,13 @@ class BaseConfig:
     RATELIMIT_STORAGE_URI = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
     RATELIMIT_HEADERS_ENABLED = True
     LOGIN_RATE_LIMIT = os.environ.get("LOGIN_RATE_LIMIT", "10 per minute")
+    PASSWORD_RESET_TOKEN_MINUTES = int(os.environ.get("PASSWORD_RESET_TOKEN_MINUTES", "30"))
+    SMTP_HOST = os.environ.get("SMTP_HOST", "")
+    SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
+    SMTP_USERNAME = os.environ.get("SMTP_USERNAME", "")
+    SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+    SMTP_SENDER = os.environ.get("SMTP_SENDER", "")
+    PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "")
 
     # Domain Configuration Defaults
     PROVIDER_RESPONSE_TIMEOUT_MINUTES = int(
@@ -45,7 +52,10 @@ class BaseConfig:
     # Upload Security (Stage 3)
     UPLOAD_FOLDER = str(BASE_DIR / "uploads")
     MAX_UPLOAD_SIZE_BYTES = int(os.environ.get("MAX_UPLOAD_SIZE_BYTES", str(5 * 1024 * 1024)))
-    MAX_CONTENT_LENGTH = MAX_UPLOAD_SIZE_BYTES
+    MAX_PROVIDER_DOCUMENT_BYTES = int(
+        os.environ.get("MAX_PROVIDER_DOCUMENT_BYTES", str(10 * 1024 * 1024))
+    )
+    MAX_CONTENT_LENGTH = max(MAX_UPLOAD_SIZE_BYTES, MAX_PROVIDER_DOCUMENT_BYTES) + 1024 * 1024
     ALLOWED_IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 
     # Timezone & Currency
@@ -83,6 +93,7 @@ class ProductionConfig(BaseConfig):
     DEBUG = False
     SESSION_COOKIE_SECURE = True
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "")
+    UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER", "")
 
 
 CONFIG_MAP = {

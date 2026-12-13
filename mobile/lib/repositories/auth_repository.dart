@@ -57,6 +57,33 @@ class AuthRepository {
     if (token == null || token.isEmpty) {
       return null;
     }
+
+    Future<void> requestPasswordReset(String email) async {
+      await _client.guard(() async {
+        await _client.dio.post('/auth/forgot-password', data: {'email': email.trim()});
+      });
+    }
+
+    Future<void> resetPassword({required String token, required String newPassword}) async {
+      await _client.guard(() async {
+        await _client.dio.post(
+          '/auth/reset-password',
+          data: {'token': token.trim(), 'new_password': newPassword},
+        );
+      });
+    }
+
+    Future<void> changePassword({
+      required String currentPassword,
+      required String newPassword,
+    }) async {
+      await _client.guard(() async {
+        await _client.dio.post(
+          '/auth/change-password',
+          data: {'current_password': currentPassword, 'new_password': newPassword},
+        );
+      });
+    }
     try {
       return await _client.guard(() async {
         final resp = await _client.dio.get<Map<String, dynamic>>('/auth/me');

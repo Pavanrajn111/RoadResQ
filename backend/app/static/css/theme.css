@@ -101,6 +101,44 @@ body {
   color: var(--rr-muted);
 }
 
+.rr-mobile-bottom-nav {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 1020;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background-color: var(--rr-surface);
+  border-top: 1px solid var(--rr-border);
+  box-shadow: 0 -4px 16px rgba(11, 31, 58, 0.12);
+}
+
+.rr-mobile-bottom-link {
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--rr-muted);
+  font-size: 0.7rem;
+  text-decoration: none;
+}
+
+.rr-mobile-bottom-link i {
+  font-size: 1.15rem;
+}
+
+.rr-mobile-bottom-link:hover,
+.rr-mobile-bottom-link.active {
+  color: var(--rr-primary);
+}
+
+@media (max-width: 991.98px) {
+  body.rr-mobile-nav-enabled {
+    padding-bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 /* Compact Safety Strip */
 .rr-safety-strip {
   background-color: var(--rr-warning-bg);
@@ -279,4 +317,23 @@ body {
 
 [data-theme="dark"] .text-muted {
   color: var(--rr-muted) !important;
+}
+@media print {
+  nav,
+  footer,
+  .rr-safety-strip,
+  .btn,
+  form,
+  .rr-footer {
+    display: none !important;
+  }
+
+  body,
+  main,
+  .card,
+  .card-body {
+    color: #000 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+  }
 }

@@ -32,7 +32,7 @@
           <tbody>
             {% for r in requests_list %}
               <tr>
-                <td><code>{{ r.reference_number }}</code></td>
+                <td><a href="{{ url_for('web.admin_request_detail', request_id=r.id) }}"><code>{{ r.reference_number }}</code></a></td>
                 <td>{{ r.pin_code }}</td>
                 <td>{{ r.locality }}</td>
                 <td>{{ status_chip(r.status) }}</td>
@@ -47,7 +47,7 @@
         {% for r in requests_list %}
           <div class="border rounded p-3">
             <div class="d-flex justify-content-between align-items-center mb-1">
-              <code>{{ r.reference_number }}</code>
+              <a href="{{ url_for('web.admin_request_detail', request_id=r.id) }}"><code>{{ r.reference_number }}</code></a>
               {{ status_chip(r.status) }}
             </div>
             <div class="small text-muted">{{ r.locality }} ({{ r.pin_code }}) · {{ r.created_at | ist }}</div>

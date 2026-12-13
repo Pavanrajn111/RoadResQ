@@ -1,11 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Network access for shared Flask /api/v1 backend. No GPS permissions in v1. -->
+    <!-- Network access for the RoadResQ API and consent-based location lookup. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <application
         android:label="RoadResQ"
-        android:name="${applicationName}"
-        android:usesCleartextTraffic="true">
+        android:name="${applicationName}">
+        <meta-data
+            android:name="io.flutter.embedding.android.NormalTheme"
+            android:resource="@style/NormalTheme" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

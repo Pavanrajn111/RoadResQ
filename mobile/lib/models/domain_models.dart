@@ -71,6 +71,10 @@ class BreakdownRequestModel {
   final String status;
   final String? createdAt;
   final String? updatedAt;
+  final String? assignedProviderName;
+  final String? assignedProviderPhone;
+  final String? customerName;
+  final String? customerPhone;
 
   const BreakdownRequestModel({
     required this.id,
@@ -87,9 +91,15 @@ class BreakdownRequestModel {
     required this.status,
     this.createdAt,
     this.updatedAt,
+    this.assignedProviderName,
+    this.assignedProviderPhone,
+    this.customerName,
+    this.customerPhone,
   });
 
   factory BreakdownRequestModel.fromJson(Map<String, dynamic> json) {
+    final assignedProvider = json['assigned_provider'] as Map<String, dynamic>?;
+    final customerContact = json['customer_contact'] as Map<String, dynamic>?;
     return BreakdownRequestModel(
       id: (json['id'] as num).toInt(),
       referenceNumber: json['reference_number'] as String,
@@ -105,6 +115,10 @@ class BreakdownRequestModel {
       status: json['status'] as String,
       createdAt: json['created_at'] as String?,
       updatedAt: json['updated_at'] as String?,
+      assignedProviderName: assignedProvider?['business_name'] as String?,
+      assignedProviderPhone: assignedProvider?['phone'] as String?,
+      customerName: customerContact?['name'] as String?,
+      customerPhone: customerContact?['phone'] as String?,
     );
   }
 

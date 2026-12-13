@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/network/api_exception.dart';
 import '../../core/ui/status_labels.dart';
@@ -30,17 +33,25 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen>
 
   String _sortBy = 'price';
   final Set<int> _compareIds = <int>{};
+  Timer? _pollTimer;
+  bool _refreshing = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
+    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        _load(silent: true);
+      }
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _pollTimer?.cancel();
     super.dispose();
   }
 
@@ -51,11 +62,15 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen>
     }
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  Future<void> _load({bool silent = false}) async {
+    if (_refreshing) return;
+    _refreshing = true;
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final repo = ref.read(customerRepositoryProvider);
       final req = await repo.getRequest(widget.requestId);
@@ -74,22 +89,25 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen>
           _matchMessage = matchMsg;
           _quotations = quotes;
           _loading = false;
+          _error = null;
         });
       }
     } on ApiException catch (e) {
-      if (mounted) {
+      if (mounted && (!silent || _req == null)) {
         setState(() {
           _error = e.message;
           _loading = false;
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && (!silent || _req == null)) {
         setState(() {
           _error = 'Unable to load request details.';
           _loading = false;
         });
       }
+    } finally {
+      _refreshing = false;
     }
   }
 
@@ -110,6 +128,23 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen>
     }
   }
 
+  Future<void> _openContact(String scheme, String phone) async {
+    final normalized = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    final whatsappNumber = normalized.startsWith('+')
+        ? normalized.substring(1)
+        : normalized.length == 10
+            ? '91$normalized'
+            : normalized;
+    final uri = scheme == 'whatsapp'
+        ? Uri.parse('https://wa.me/$whatsappNumber')
+        : Uri(scheme: 'tel', path: normalized);
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to open the contact app.')),
+      );
+    }
+  }
+
   Future<bool> _confirmDialog(String title, String message, String confirmLabel) async {
     final result = await showDialog<bool>(
       context: context,
@@ -123,6 +158,35 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen>
       ),
     );
     return result == true;
+  }
+
+  Future<String?> _reasonDialog(String title) async {
+    final controller = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 255,
+          decoration: const InputDecoration(labelText: 'Reason (required)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Keep request')),
+          ElevatedButton(
+            onPressed: () {
+              if (controller.text.trim().length >= 2) {
+                Navigator.pop(ctx, controller.text.trim());
+              }
+            },
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return reason;
   }
 
   Future<void> _showReviewDialog() async {
@@ -263,27 +327,61 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen>
                               ),
                               const Divider(height: 18),
                               Text('${_req!.locality} (${_req!.pinCode}) • ${_req!.landmark}'),
+                              if (_req!.assignedProviderPhone != null && _req!.status != 'PENDING') ...[
+                                const SizedBox(height: 8),
+                                Text(_req!.assignedProviderName ?? 'Assigned provider'),
+                                Wrap(
+                                  spacing: 8,
+                                  children: [
+                                    OutlinedButton.icon(
+                                      onPressed: () => _openContact('tel', _req!.assignedProviderPhone!),
+                                      icon: const Icon(Icons.call_outlined),
+                                      label: Text('Call ${_req!.assignedProviderPhone}'),
+                                    ),
+                                    OutlinedButton.icon(
+                                      onPressed: () => _openContact('whatsapp', _req!.assignedProviderPhone!),
+                                      icon: const Icon(Icons.chat_outlined),
+                                      label: const Text('WhatsApp'),
+                                    ),
+                                  ],
+                                ),
+                              ],
                               const SizedBox(height: 6),
                               Text(_req!.description),
-                              if (_req!.status == 'PENDING') ...[
+                              if (['PENDING', 'ACCEPTED', 'ON_THE_WAY'].contains(_req!.status)) ...[
                                 const SizedBox(height: 12),
                                 OutlinedButton(
                                   onPressed: _busy
                                       ? null
                                       : () async {
-                                          if (await _confirmDialog(
-                                            'Cancel request?',
-                                            'This will close your assistance request.',
-                                            'Cancel Request',
-                                          )) {
+                                          final reason = await _reasonDialog('Cancel request?');
+                                          if (reason != null) {
                                             await _runAction(
-                                              () => ref.read(customerRepositoryProvider).cancelRequest(_req!.id),
+                                              () => ref.read(customerRepositoryProvider).cancelRequest(_req!.id, note: reason),
                                               'Request cancelled.',
                                             );
                                           }
                                         },
                                   child: const Text('Cancel Request'),
                                 ),
+                                if (_req!.assignedProviderId != null && ['ACCEPTED', 'ON_THE_WAY'].contains(_req!.status))
+                                  OutlinedButton(
+                                    onPressed: _busy
+                                        ? null
+                                        : () async {
+                                            final reason = await _reasonDialog('Switch provider?');
+                                            if (reason != null) {
+                                              await _runAction(
+                                                () => ref.read(customerRepositoryProvider).switchProvider(
+                                                      requestId: _req!.id,
+                                                      note: reason,
+                                                    ),
+                                                'Your request is open for another provider.',
+                                              );
+                                            }
+                                          },
+                                    child: const Text('Switch Provider'),
+                                  ),
                               ],
                             ],
                           ),
