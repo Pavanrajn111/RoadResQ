@@ -82,9 +82,10 @@ def test_wizard_comparison_history_filter_and_privacy(app, client):
     assert "rr-problem-chip" in wiz
     assert 'id="useLocationBtn"' in wiz
     assert "Shares your current location with OpenStreetMap" in wiz
+    assert 'id="wizardForm" novalidate' in wiz
 
     # Submit request via wizard
-    client.post(
+    submitted = client.post(
         "/customer/request/new",
         data={
             "vehicle_id": str(v_id),
@@ -95,6 +96,8 @@ def test_wizard_comparison_history_filter_and_privacy(app, client):
             "description": "Flat rear tyre",
         },
     )
+    assert submitted.status_code == 302
+    assert "/customer/requests/" in submitted.headers["Location"]
     with app.app_context():
         req_id = db.session.query(BreakdownRequest).first().id
 

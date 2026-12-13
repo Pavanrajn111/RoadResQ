@@ -34,7 +34,7 @@
     {% set pre_pin = form_data.get('pin_code') or request.args.get('pin_code', '') %}
     {% set pre_loc = form_data.get('locality') or request.args.get('locality', '') %}
 
-    <form method="post" action="{{ url_for('web.customer_request_new') }}" enctype="multipart/form-data" id="wizardForm">
+    <form method="post" action="{{ url_for('web.customer_request_new') }}" enctype="multipart/form-data" id="wizardForm" novalidate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
       <input type="hidden" name="idempotency_key" value="{{ form_data.get('idempotency_key') or idempotency_key|default('') }}" />
 
@@ -242,50 +242,50 @@
         const txt = chip.getAttribute("data-text") || "";
         ta.value = ta.value.trim() ? ta.value.trim() + ". " + txt : txt;
       });
-
-      const locationButton = document.getElementById("useLocationBtn");
-      if (locationButton) {
-        locationButton.addEventListener("click", () => {
-          if (!navigator.geolocation) {
-            window.alert("Location is unavailable in this browser. Enter PIN and locality manually.");
-            return;
-          }
-          locationButton.disabled = true;
-          locationButton.textContent = "Finding location...";
-          navigator.geolocation.getCurrentPosition(async (position) => {
-            try {
-              const params = new URLSearchParams({
-                format: "jsonv2",
-                lat: String(position.coords.latitude),
-                lon: String(position.coords.longitude),
-              });
-              const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`);
-              if (!response.ok) throw new Error("Location lookup failed");
-              const result = await response.json();
-              const address = result.address || {};
-              const pin = address.postcode || "";
-              const locality =
-                address.suburb || address.neighbourhood || address.village ||
-                address.town || address.city || "";
-              if (pin) document.getElementById("pin_code").value = pin;
-              if (locality) document.getElementById("locality").value = locality;
-              if (!pin || !locality) {
-                window.alert("We could not find both a PIN and locality. Please fill in the missing fields manually.");
-              }
-            } catch (_) {
-              window.alert("Location lookup failed. Enter PIN and locality manually.");
-            } finally {
-              locationButton.disabled = false;
-              locationButton.innerHTML = '<i class="bi bi-geo-alt" aria-hidden="true"></i> Use my location';
-            }
-          }, () => {
-            locationButton.disabled = false;
-            locationButton.textContent = "Use my location";
-            window.alert("Location permission was denied or unavailable. Enter PIN and locality manually.");
-          }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
-        });
-      }
     });
+
+    const locationButton = document.getElementById("useLocationBtn");
+    if (locationButton) {
+      locationButton.addEventListener("click", () => {
+        if (!navigator.geolocation) {
+          window.alert("Location is unavailable in this browser. Enter PIN and locality manually.");
+          return;
+        }
+        locationButton.disabled = true;
+        locationButton.textContent = "Finding location...";
+        navigator.geolocation.getCurrentPosition(async (position) => {
+          try {
+            const params = new URLSearchParams({
+              format: "jsonv2",
+              lat: String(position.coords.latitude),
+              lon: String(position.coords.longitude),
+            });
+            const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`);
+            if (!response.ok) throw new Error("Location lookup failed");
+            const result = await response.json();
+            const address = result.address || {};
+            const pin = address.postcode || "";
+            const locality =
+              address.suburb || address.neighbourhood || address.village ||
+              address.town || address.city || "";
+            if (pin) document.getElementById("pin_code").value = pin;
+            if (locality) document.getElementById("locality").value = locality;
+            if (!pin || !locality) {
+              window.alert("We could not find both a PIN and locality. Please fill in the missing fields manually.");
+            }
+          } catch (_) {
+            window.alert("Location lookup failed. Enter PIN and locality manually.");
+          } finally {
+            locationButton.disabled = false;
+            locationButton.innerHTML = '<i class="bi bi-geo-alt" aria-hidden="true"></i> Use my location';
+          }
+        }, () => {
+          locationButton.disabled = false;
+          locationButton.textContent = "Use my location";
+          window.alert("Location permission was denied or unavailable. Enter PIN and locality manually.");
+        }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+      });
+    }
 
     const photoInput = document.getElementById("photo");
     let photoCompression = Promise.resolve();
