@@ -195,15 +195,9 @@ def generate_demo_provider_matches(
 
     clean_loc = (locality or "").strip() or f"Area {pin_code}"
     clean_landmark = (landmark or "").strip()
-    rng = _stable_rng(pin_code, clean_loc, category_id)
-
-    # Deterministically shuffle template order per (PIN, locality, category) while keeping shop-to-profile stable
-    indices = list(range(len(profiles)))
-    rng.shuffle(indices)
 
     candidates: list[dict] = []
-    for pos, idx in enumerate(indices):
-        prov = profiles[idx]
+    for pos, prov in enumerate(profiles):
         if prov.id in excluded:
             continue
         if (
@@ -213,23 +207,21 @@ def generate_demo_provider_matches(
         ):
             continue
 
-        tpl = _DEMO_SHOP_TEMPLATES[idx]
-        # Deterministic slight price & review variation by location/category
-        price_delta = rng.choice((-5000, 0, 5000, 10000))
-        min_p = max(15000, tpl["min_paise"] + price_delta)
-        max_p = max(min_p + 20000, tpl["max_paise"] + price_delta)
-        rating = round(min(4.9, max(4.1, tpl["rating"] + rng.choice((-0.1, 0.0, 0.1)))), 1)
-        reviews = max(25, tpl["reviews"] + rng.randint(-8, 12))
+        tpl = _DEMO_SHOP_TEMPLATES[pos]
+        min_p = tpl["min_paise"]
+        max_p = tpl["max_paise"]
+        rating = tpl["rating"]
+        reviews = tpl["reviews"]
 
-        shop_name = tpl["name_pattern"].format(area=clean_loc.split(",")[0].strip()[:32] or "Local")
+        shop_name = tpl["name_pattern"].format(area="RoadResQ")
         if pos == 2 and clean_landmark:
             address = f"Near {clean_landmark}, {clean_loc}, {pin_code} (Illustrative Demo Address)"
         else:
             address = f"{tpl['street']}, {clean_loc}, {pin_code} (Illustrative Demo Address)"
 
         sample_reviews = [
-            _SAMPLE_REVIEW_POOL[(idx + pos) % len(_SAMPLE_REVIEW_POOL)],
-            _SAMPLE_REVIEW_POOL[(idx + pos + 1) % len(_SAMPLE_REVIEW_POOL)],
+            _SAMPLE_REVIEW_POOL[pos % len(_SAMPLE_REVIEW_POOL)],
+            _SAMPLE_REVIEW_POOL[(pos + 1) % len(_SAMPLE_REVIEW_POOL)],
         ]
 
         candidates.append(

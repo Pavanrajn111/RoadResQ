@@ -77,6 +77,9 @@ class DevelopmentConfig(BaseConfig):
 
     ENV_NAME = "development"
     DEBUG = True
+    DEMO_PROVIDER_MODE = (
+        os.environ.get("DEMO_PROVIDER_MODE", "true").strip().lower() in {"1", "true", "yes", "on"}
+    )
     SQLALCHEMY_DATABASE_URI = os.environ.get(
         "DATABASE_URL",
         f"sqlite:///{(BASE_DIR / 'instance' / 'roadresq_dev.db').as_posix()}",
