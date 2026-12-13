@@ -9,14 +9,14 @@ from app.models.request import BreakdownRequest, ProviderAttempt
 MIN_REVIEWS_FOR_SORT = 3
 
 
-def find_matching_providers(req: BreakdownRequest) -> list[dict]:
-    """Return eligible, approved, available providers sorted by price then rating."""
-    excluded_provider_ids = {
-        row[0]
-        for row in db.session.query(ProviderAttempt.provider_id)
-        .filter(ProviderAttempt.request_id == req.id)
-        .all()
-    }
+def find_matching_providers_for_criteria(
+    *,
+    category_id: int,
+    pin_code: str,
+    excluded_provider_ids: set[int] | None = None,
+) -> list[dict]:
+    """Return eligible, approved, available providers for a category and PIN code."""
+    excluded = excluded_provider_ids or set()
 
     rows = (
         db.session.query(ProviderProfile, ProviderService, ProviderArea)
@@ -26,9 +26,9 @@ def find_matching_providers(req: BreakdownRequest) -> list[dict]:
             ProviderProfile.verification_status == "APPROVED",
             ProviderProfile.availability_status == "AVAILABLE",
             ProviderProfile.active_job_count < ProviderProfile.max_active_jobs,
-            ProviderService.category_id == req.category_id,
+            ProviderService.category_id == category_id,
             ProviderService.is_active.is_(True),
-            ProviderArea.pin_code == req.pin_code,
+            ProviderArea.pin_code == pin_code,
             ProviderArea.is_active.is_(True),
         )
         .all()
@@ -36,7 +36,7 @@ def find_matching_providers(req: BreakdownRequest) -> list[dict]:
 
     candidates: list[dict] = []
     for prov, svc, area in rows:
-        if prov.id in excluded_provider_ids:
+        if prov.id in excluded:
             continue
         rating_for_display = prov.rating_avg if prov.rating_count >= MIN_REVIEWS_FOR_SORT else None
         sort_rating = -(prov.rating_avg or 0.0) if prov.rating_count >= MIN_REVIEWS_FOR_SORT else 0.0
@@ -44,6 +44,8 @@ def find_matching_providers(req: BreakdownRequest) -> list[dict]:
             {
                 "provider_id": prov.id,
                 "business_name": prov.business_name,
+                "locality": area.locality,
+                "pin_code": area.pin_code,
                 "indicative_min_price": svc.indicative_min_price,
                 "indicative_max_price": svc.indicative_max_price,
                 "is_estimate": True,
@@ -61,3 +63,18 @@ def find_matching_providers(req: BreakdownRequest) -> list[dict]:
     for item in candidates:
         item.pop("_sort_key", None)
     return candidates
+
+
+def find_matching_providers(req: BreakdownRequest) -> list[dict]:
+    """Return eligible, approved, available providers sorted by price then rating."""
+    excluded_provider_ids = {
+        row[0]
+        for row in db.session.query(ProviderAttempt.provider_id)
+        .filter(ProviderAttempt.request_id == req.id)
+        .all()
+    }
+    return find_matching_providers_for_criteria(
+        category_id=req.category_id,
+        pin_code=req.pin_code,
+        excluded_provider_ids=excluded_provider_ids,
+    )

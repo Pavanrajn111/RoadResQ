@@ -94,14 +94,28 @@
 
   function initLoadingForms() {
     document.addEventListener("submit", function (e) {
+      if (e.defaultPrevented) return;
       const form = e.target;
       if (!(form instanceof HTMLFormElement)) return;
+      if (form.dataset.skipLoading === "true") return;
       if (form.getAttribute("data-confirm") && !form.dataset.confirmed) return;
       const submitBtn = form.querySelector('button[type="submit"][data-loading-text]');
       if (submitBtn) {
+        if (!submitBtn.dataset.originalText) {
+          submitBtn.dataset.originalText = submitBtn.textContent.trim();
+        }
         submitBtn.disabled = true;
         submitBtn.textContent = submitBtn.getAttribute("data-loading-text") || "Please wait...";
       }
+    });
+
+    window.addEventListener("pageshow", function () {
+      document.querySelectorAll('button[type="submit"][data-loading-text]').forEach(function (btn) {
+        if (btn.dataset.originalText) {
+          btn.disabled = false;
+          btn.textContent = btn.dataset.originalText;
+        }
+      });
     });
   }
 

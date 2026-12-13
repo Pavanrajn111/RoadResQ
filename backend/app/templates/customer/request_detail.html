@@ -5,20 +5,43 @@
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
       <h1 class="h4 fw-bold mb-1">Request <code>{{ req.reference_number }}</code></h1>
-      <span id="lastUpdated" class="small text-muted">Last updated: {{ req.updated_at | ist }}</span>
+      <div class="small text-muted">
+        <span>Submitted: {{ req.created_at | ist }}</span>
+        <span class="mx-1">·</span>
+        <span id="lastUpdated">Last updated: {{ req.updated_at | ist }}</span>
+      </div>
     </div>
     <div id="statusBadge" aria-live="polite">
       {{ status_chip(req.status) }}
     </div>
   </div>
 
+  {% if req.status == 'PENDING' and not has_active_offer %}
+    <div class="alert alert-success d-flex align-items-center gap-2 mb-3" role="status">
+      <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+      <span><strong>Request Submitted:</strong> Your breakdown request is live. Choose an eligible provider below to send an offer.</span>
+    </div>
+  {% endif %}
+
   <div class="card mb-4">
     <div class="card-body p-4">
       <dl class="row mb-3">
         <dt class="col-sm-3">Vehicle</dt>
-        <dd class="col-sm-9">{{ req.vehicle.make }} {{ req.vehicle.model }} ({{ req.vehicle.registration_number }})</dd>
+        <dd class="col-sm-9">
+          {{ req.vehicle.make }} {{ req.vehicle.model }} ({{ req.vehicle.registration_number }})
+          <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">
+            {{ 'Two-Wheeler' if req.vehicle.vehicle_type == 'TWO_WHEELER' else 'Four-Wheeler' }}
+          </span>
+        </dd>
         <dt class="col-sm-3">Service</dt>
-        <dd class="col-sm-9">{{ req.category.name }}</dd>
+        <dd class="col-sm-9">
+          {{ req.category.name }}
+          {% if req.category.requires_quotation %}
+            <span class="badge bg-info-subtle text-info-emphasis ms-1">Quotation Required</span>
+          {% else %}
+            <span class="badge bg-light text-dark border ms-1">Direct Estimate</span>
+          {% endif %}
+        </dd>
         <dt class="col-sm-3">Location</dt>
         <dd class="col-sm-9">{{ req.locality }} ({{ req.pin_code }}) — Landmark: {{ req.landmark }}</dd>
         <dt class="col-sm-3">Description</dt>
@@ -106,9 +129,41 @@
             </div>
           </div>
 
-          <div class="row g-3">
+          <div class="row g-2 mb-3 align-items-end">
+            <div class="col-6 col-md-3">
+              <label for="detMinRating" class="form-label small mb-1">Min Rating</label>
+              <select id="detMinRating" class="form-select form-select-sm">
+                <option value="0">All Ratings</option>
+                <option value="3">3.0★ &amp; above</option>
+                <option value="4">4.0★ &amp; above</option>
+                <option value="4.5">4.5★ &amp; above</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-3">
+              <label for="detMaxPrice" class="form-label small mb-1">Max Estimate</label>
+              <select id="detMaxPrice" class="form-select form-select-sm">
+                <option value="0">Any Price</option>
+                <option value="50000">Under ₹500</option>
+                <option value="100000">Under ₹1,000</option>
+                <option value="200000">Under ₹2,000</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-6">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="detLocalityOnly" />
+                <label class="form-check-label small" for="detLocalityOnly">Only show providers in {{ req.locality }}</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-3" id="providerMatchGrid">
             {% for m in matches %}
-              <div class="col-md-6">
+              <div
+                class="col-md-6 rr-provider-item"
+                data-min-price="{{ m.indicative_min_price }}"
+                data-rating-val="{{ m.rating_avg if m.rating_avg is not none else -1 }}"
+                data-locality="{{ (m.locality or '')|lower }}"
+              >
                 <div class="position-relative h-100">
                   <div class="form-check mb-1">
                     <input
@@ -128,6 +183,7 @@
               </div>
             {% endfor %}
           </div>
+          <p id="noFilteredProvidersMsg" class="text-muted small mt-3 mb-0 d-none">No providers match the selected filters. Try relaxing a filter.</p>
         {% else %}
           {{ empty_state("No Matching Providers Right Now", "No verified, available providers currently match this service and PIN code. Please check back shortly.", "bi-search") }}
         {% endif %}
@@ -243,7 +299,23 @@
       <div class="card h-100">
         <div class="card-body p-4">
           <h2 class="h6 fw-bold mb-3">Status Timeline</h2>
-          {{ request_timeline(history, req.status) }}
+          <ul class="rr-timeline mb-2" aria-label="Request submitted">
+            <li class="rr-timeline-item">
+              <span class="rr-timeline-dot" aria-hidden="true">
+                <i class="bi bi-check-circle-fill"></i>
+              </span>
+              <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+                <div>
+                  <strong>Request Submitted</strong>
+                  <div class="small text-muted">Breakdown request submitted</div>
+                </div>
+                <span class="small text-muted">{{ req.created_at | ist }}</span>
+              </div>
+            </li>
+          </ul>
+          {% if history %}
+            {{ request_timeline(history, req.status) }}
+          {% endif %}
         </div>
       </div>
     </div>
@@ -334,6 +406,37 @@
       }
     }
     checks.forEach((c) => c.addEventListener("change", updateCompare));
+
+    // Filter eligible providers by rating, max estimate, and locality
+    const detMinRating = document.getElementById("detMinRating");
+    const detMaxPrice = document.getElementById("detMaxPrice");
+    const detLocalityOnly = document.getElementById("detLocalityOnly");
+    const providerItems = Array.from(document.querySelectorAll(".rr-provider-item"));
+    const noFilteredMsg = document.getElementById("noFilteredProvidersMsg");
+    const requestLocality = "{{ req.locality|lower }}";
+
+    function applyProviderFilters() {
+      const minR = Number(detMinRating ? detMinRating.value : 0);
+      const maxP = Number(detMaxPrice ? detMaxPrice.value : 0);
+      const locOnly = Boolean(detLocalityOnly && detLocalityOnly.checked);
+      let visibleCount = 0;
+      providerItems.forEach((item) => {
+        const itemR = Number(item.dataset.ratingVal || -1);
+        const itemP = Number(item.dataset.minPrice || 0);
+        const itemLoc = item.dataset.locality || "";
+        const okRating = minR === 0 || (itemR >= 0 && itemR >= minR);
+        const okPrice = maxP === 0 || itemP <= maxP;
+        const okLoc = !locOnly || (requestLocality && itemLoc.includes(requestLocality));
+        const show = okRating && okPrice && okLoc;
+        item.classList.toggle("d-none", !show);
+        if (show) visibleCount += 1;
+      });
+      if (noFilteredMsg) noFilteredMsg.classList.toggle("d-none", visibleCount > 0 || !providerItems.length);
+    }
+
+    [detMinRating, detMaxPrice, detLocalityOnly].forEach((el) => {
+      if (el) el.addEventListener("change", applyProviderFilters);
+    });
 
     // Provider response-window countdown
     const cd = document.getElementById("offerCountdown");

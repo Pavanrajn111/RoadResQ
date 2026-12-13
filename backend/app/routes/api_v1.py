@@ -36,7 +36,7 @@ from app.services.authz import get_current_user, require_auth, require_role
 from app.services.audit import log_audit
 from app.services.admin_analytics import get_request_analytics
 from app.services.availability import set_provider_availability
-from app.services.matching import find_matching_providers
+from app.services.matching import find_matching_providers, find_matching_providers_for_criteria
 from app.services.quotations import decide_quotation, submit_quotation
 from app.services.passwords import (
     build_password_reset_link,
@@ -717,6 +717,36 @@ def get_request_photo(request_id: int):
 # ---------------------------------------------------------------------------
 # Matching, Provider Selection & Accept/Reject (Stage 4)
 # ---------------------------------------------------------------------------
+
+
+@api_v1_bp.get("/providers/match-preview")
+@require_role("CUSTOMER")
+def preview_matching_providers():
+    raw_cat = request.args.get("category_id")
+    pin_code = (request.args.get("pin_code") or "").strip()
+    try:
+        category_id = int(raw_cat)  # type: ignore[arg-type]
+    except (TypeError, ValueError) as exc:
+        raise AppError(
+            "VALIDATION_ERROR",
+            "Valid category_id is required.",
+            422,
+            {"category_id": ["Valid category_id is required."]},
+        ) from exc
+    if len(pin_code) != 6 or not pin_code.isdigit():
+        raise AppError(
+            "VALIDATION_ERROR",
+            "PIN code must be a valid 6-digit number.",
+            422,
+            {"pin_code": ["PIN code must be a valid 6-digit number."]},
+        )
+    matches = find_matching_providers_for_criteria(category_id=category_id, pin_code=pin_code)
+    msg = (
+        f"Found {len(matches)} verified provider(s) for PIN {pin_code}."
+        if matches
+        else f"No verified providers currently available in PIN {pin_code} for this service."
+    )
+    return jsonify({"items": matches, "message": msg}), 200
 
 
 @api_v1_bp.get("/requests/<int:request_id>/matches")

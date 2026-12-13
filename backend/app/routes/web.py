@@ -502,7 +502,25 @@ def customer_request_new():
                 idempotency_key=idem_key,
                 **payload,
             )
-            flash(f"Breakdown request submitted! Reference: {req_dict['reference_number']}", "success")
+            preferred_raw = (request.form.get("preferred_provider_id") or "").strip()
+            offer_sent = False
+            if preferred_raw.isdigit():
+                try:
+                    select_provider_for_request(
+                        customer=user,
+                        request_id=req_dict["id"],
+                        provider_id=int(preferred_raw),
+                    )
+                    offer_sent = True
+                except AppError:
+                    pass
+            if offer_sent:
+                flash(
+                    f"Breakdown request submitted and offer sent! Reference: {req_dict['reference_number']}",
+                    "success",
+                )
+            else:
+                flash(f"Breakdown request submitted! Reference: {req_dict['reference_number']}", "success")
             return redirect(url_for("web.customer_request_detail", request_id=req_dict["id"]))
         except AppError as err:
             form_values = request.form.to_dict()

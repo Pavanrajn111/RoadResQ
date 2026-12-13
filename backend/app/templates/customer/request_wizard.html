@@ -37,6 +37,7 @@
     <form method="post" action="{{ url_for('web.customer_request_new') }}" enctype="multipart/form-data" id="wizardForm" novalidate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
       <input type="hidden" name="idempotency_key" value="{{ form_data.get('idempotency_key') or idempotency_key|default('') }}" />
+      <input type="hidden" name="preferred_provider_id" id="preferred_provider_id" value="{{ form_data.get('preferred_provider_id', '') }}" />
 
       {# Step 1: Vehicle #}
       <div class="card wizard-step" data-step="1">
@@ -84,15 +85,24 @@
           <div class="row g-3 mb-4">
             <div class="col-md-4">
               <label for="pin_code" class="form-label fw-semibold">6-Digit PIN Code</label>
-              <input type="text" maxlength="6" inputmode="numeric" class="form-control" id="pin_code" name="pin_code" value="{{ pre_pin }}" placeholder="560038" required />
+              <input type="text" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" class="form-control{% if field_errors and field_errors.get('pin_code') %} is-invalid{% endif %}" id="pin_code" name="pin_code" value="{{ pre_pin }}" placeholder="560038" required />
+              {% if field_errors and field_errors.get('pin_code') %}
+                <div class="invalid-feedback d-block">{{ field_errors.get('pin_code')[0] }}</div>
+              {% endif %}
             </div>
             <div class="col-md-4">
               <label for="locality" class="form-label fw-semibold">Locality / Area</label>
-              <input type="text" class="form-control" id="locality" name="locality" value="{{ pre_loc }}" placeholder="Indiranagar" required />
+              <input type="text" minlength="2" maxlength="120" class="form-control{% if field_errors and field_errors.get('locality') %} is-invalid{% endif %}" id="locality" name="locality" value="{{ pre_loc }}" placeholder="Indiranagar" required />
+              {% if field_errors and field_errors.get('locality') %}
+                <div class="invalid-feedback d-block">{{ field_errors.get('locality')[0] }}</div>
+              {% endif %}
             </div>
             <div class="col-md-4">
               <label for="landmark" class="form-label fw-semibold">Nearest Landmark</label>
-              <input type="text" class="form-control" id="landmark" name="landmark" value="{{ form_data.get('landmark', '') }}" placeholder="Near Metro Station" required />
+              <input type="text" minlength="2" maxlength="150" class="form-control{% if field_errors and field_errors.get('landmark') %} is-invalid{% endif %}" id="landmark" name="landmark" value="{{ form_data.get('landmark', '') }}" placeholder="Near Metro Station" required />
+              {% if field_errors and field_errors.get('landmark') %}
+                <div class="invalid-feedback d-block">{{ field_errors.get('landmark')[0] }}</div>
+              {% endif %}
             </div>
             <div class="col-12">
               <button type="button" class="btn btn-outline-secondary btn-sm" id="useLocationBtn">
@@ -125,7 +135,67 @@
 
           <div class="mb-3">
             <label for="description" class="form-label fw-semibold">Problem Description</label>
-            <textarea class="form-control" id="description" name="description" rows="3" placeholder="Describe the issue clearly..." required>{{ form_data.get('description', '') }}</textarea>
+            <textarea class="form-control{% if field_errors and field_errors.get('description') %} is-invalid{% endif %}" id="description" name="description" rows="3" minlength="5" maxlength="1000" placeholder="Describe the issue clearly..." required>{{ form_data.get('description', '') }}</textarea>
+            {% if field_errors and field_errors.get('description') %}
+              <div class="invalid-feedback d-block">{{ field_errors.get('description')[0] }}</div>
+            {% endif %}
+          </div>
+
+          <div id="faultSuggestionBanner" class="alert alert-info d-none align-items-center justify-content-between gap-2 py-2 mb-3">
+            <span class="small" id="faultSuggestionText"></span>
+            <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" id="applyFaultCategoryBtn">Switch &amp; Refresh</button>
+          </div>
+
+          {# Live Nearby Mechanics & Repair Shops Preview with Filters #}
+          <div class="card bg-body-tertiary border mb-4" id="nearbyProvidersSection">
+            <div class="card-body p-3">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div>
+                  <h3 class="h6 fw-bold mb-0"><i class="bi bi-wrench-adjustable-circle me-1" aria-hidden="true"></i>Nearby Mechanics &amp; Repair Shops</h3>
+                  <div class="small text-muted" id="nearbyProvidersStatus">Enter a 6-digit PIN and service category to see nearby providers.</div>
+                </div>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="refreshProvidersBtn">
+                  <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh
+                </button>
+              </div>
+
+              <div class="row g-2 mb-3 align-items-end">
+                <div class="col-6 col-md-3">
+                  <label for="wizSortBy" class="form-label small mb-1">Sort by</label>
+                  <select id="wizSortBy" class="form-select form-select-sm">
+                    <option value="price">Estimate: Low to High</option>
+                    <option value="rating">Rating: High to Low</option>
+                    <option value="reviews">Most Reviewed</option>
+                  </select>
+                </div>
+                <div class="col-6 col-md-3">
+                  <label for="wizMinRating" class="form-label small mb-1">Min Rating</label>
+                  <select id="wizMinRating" class="form-select form-select-sm">
+                    <option value="0">All Ratings</option>
+                    <option value="3">3.0★ &amp; above</option>
+                    <option value="4">4.0★ &amp; above</option>
+                    <option value="4.5">4.5★ &amp; above</option>
+                  </select>
+                </div>
+                <div class="col-6 col-md-3">
+                  <label for="wizMaxPrice" class="form-label small mb-1">Max Estimate</label>
+                  <select id="wizMaxPrice" class="form-select form-select-sm">
+                    <option value="0">Any Price</option>
+                    <option value="50000">Under ₹500</option>
+                    <option value="100000">Under ₹1,000</option>
+                    <option value="200000">Under ₹2,000</option>
+                  </select>
+                </div>
+                <div class="col-6 col-md-3">
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="wizLocalityOnly" />
+                    <label class="form-check-label small" for="wizLocalityOnly">Match my locality</label>
+                  </div>
+                </div>
+              </div>
+
+              <div id="nearbyProvidersList" class="row g-2"></div>
+            </div>
           </div>
 
           <div class="mb-4">
@@ -158,6 +228,8 @@
             <dd class="col-sm-9" id="revDesc">—</dd>
             <dt class="col-sm-3">Photo</dt>
             <dd class="col-sm-9" id="revPhoto">None</dd>
+            <dt class="col-sm-3">Preferred Shop</dt>
+            <dd class="col-sm-9" id="revProvider">Choose after submitting</dd>
           </dl>
           <div class="d-flex justify-content-between">
             <button type="button" class="btn btn-outline-secondary wizard-prev"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back</button>
@@ -188,6 +260,9 @@
         lbl.classList.toggle("text-primary", s <= n);
         lbl.classList.toggle("text-muted", s > n);
       });
+      if (n === 3) {
+        fetchNearbyProviders();
+      }
       if (n === 4) {
         const vEl = document.querySelector('input[name="vehicle_id"]:checked');
         const cEl = document.querySelector('input[name="category_id"]:checked');
@@ -201,6 +276,12 @@
         const photoInput = document.getElementById("photo");
         document.getElementById("revPhoto").textContent =
           photoInput && photoInput.files && photoInput.files[0] ? photoInput.files[0].name : "None";
+        const prefInput = document.getElementById("preferred_provider_id");
+        const prefId = prefInput ? prefInput.value : "";
+        const prefMatch = cachedProviders.find((p) => String(p.provider_id) === String(prefId));
+        document.getElementById("revProvider").textContent = prefMatch
+          ? `${prefMatch.business_name} (Auto-send offer on submit)`
+          : "Choose after submitting";
       }
     }
 
@@ -235,12 +316,212 @@
       btn.addEventListener("click", () => showStep(Math.max(1, current - 1)))
     );
 
+    let cachedProviders = [];
+    const prefProviderInput = document.getElementById("preferred_provider_id");
+    const providersListEl = document.getElementById("nearbyProvidersList");
+    const providersStatusEl = document.getElementById("nearbyProvidersStatus");
+    const sortByEl = document.getElementById("wizSortBy");
+    const minRatingEl = document.getElementById("wizMinRating");
+    const maxPriceEl = document.getElementById("wizMaxPrice");
+    const localityOnlyEl = document.getElementById("wizLocalityOnly");
+
+    function formatInr(paise) {
+      if (paise == null) return "—";
+      const rupees = paise / 100;
+      return paise % 100 === 0 ? `₹${Math.trunc(rupees).toLocaleString("en-IN")}` : `₹${rupees.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function renderNearbyProviders() {
+      if (!providersListEl || !providersStatusEl) return;
+      const sortBy = sortByEl ? sortByEl.value : "price";
+      const minRating = Number(minRatingEl ? minRatingEl.value : 0);
+      const maxPrice = Number(maxPriceEl ? maxPriceEl.value : 0);
+      const localityOnly = Boolean(localityOnlyEl && localityOnlyEl.checked);
+      const userLoc = (document.getElementById("locality")?.value || "").trim().toLowerCase();
+
+      let filtered = cachedProviders.filter((p) => {
+        if (minRating > 0 && (p.rating_avg == null || p.rating_avg < minRating)) return false;
+        if (maxPrice > 0 && p.indicative_min_price > maxPrice) return false;
+        if (localityOnly && userLoc && !(p.locality || "").toLowerCase().includes(userLoc)) return false;
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (sortBy === "rating") {
+          const ra = a.rating_avg == null ? -1 : a.rating_avg;
+          const rb = b.rating_avg == null ? -1 : b.rating_avg;
+          if (rb !== ra) return rb - ra;
+          return a.indicative_min_price - b.indicative_min_price;
+        }
+        if (sortBy === "reviews") {
+          if ((b.rating_count || 0) !== (a.rating_count || 0)) return (b.rating_count || 0) - (a.rating_count || 0);
+          return a.indicative_min_price - b.indicative_min_price;
+        }
+        return a.indicative_min_price - b.indicative_min_price;
+      });
+
+      providersListEl.replaceChildren();
+      if (!cachedProviders.length) {
+        return;
+      }
+      if (!filtered.length) {
+        const empty = document.createElement("div");
+        empty.className = "col-12 small text-muted";
+        empty.textContent = "No providers match the selected rating/price filters. Try relaxing a filter.";
+        providersListEl.appendChild(empty);
+        return;
+      }
+
+      const selectedId = prefProviderInput ? prefProviderInput.value : "";
+      filtered.forEach((p) => {
+        const col = document.createElement("div");
+        col.className = "col-md-6";
+        const card = document.createElement("div");
+        const isSelected = String(p.provider_id) === String(selectedId);
+        card.className = `card h-100 ${isSelected ? "border-primary border-2" : ""}`;
+        const body = document.createElement("div");
+        body.className = "card-body p-3 d-flex flex-column justify-content-between";
+
+        const top = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "fw-bold";
+        title.textContent = p.business_name;
+        const meta = document.createElement("div");
+        meta.className = "small text-muted mb-1";
+        meta.textContent = `${p.locality || ""} · ${p.rating_avg != null ? `${p.rating_avg.toFixed(1)}★ (${p.rating_count} reviews)` : "New provider"}`;
+        const price = document.createElement("div");
+        price.className = "small fw-semibold mb-2";
+        price.textContent = `Estimate ${formatInr(p.indicative_min_price)}–${formatInr(p.indicative_max_price)}`;
+        top.appendChild(title);
+        top.appendChild(meta);
+        top.appendChild(price);
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = isSelected ? "btn btn-primary btn-sm w-100" : "btn btn-outline-primary btn-sm w-100";
+        btn.textContent = isSelected ? "Selected (Click to clear)" : "Pre-select Shop";
+        btn.addEventListener("click", () => {
+          if (!prefProviderInput) return;
+          prefProviderInput.value = isSelected ? "" : String(p.provider_id);
+          renderNearbyProviders();
+        });
+
+        body.appendChild(top);
+        body.appendChild(btn);
+        card.appendChild(body);
+        col.appendChild(card);
+        providersListEl.appendChild(col);
+      });
+    }
+
+    async function fetchNearbyProviders() {
+      const catEl = document.querySelector('input[name="category_id"]:checked');
+      const pinVal = (document.getElementById("pin_code")?.value || "").trim();
+      if (!catEl || !/^\d{6}$/.test(pinVal)) {
+        cachedProviders = [];
+        if (providersStatusEl) providersStatusEl.textContent = "Enter a valid 6-digit PIN and service category in Step 2 to see nearby providers.";
+        if (providersListEl) providersListEl.replaceChildren();
+        return;
+      }
+      if (providersStatusEl) providersStatusEl.textContent = "Searching nearby verified mechanics & repair shops...";
+      try {
+        const res = await fetch(`/api/v1/providers/match-preview?category_id=${encodeURIComponent(catEl.value)}&pin_code=${encodeURIComponent(pinVal)}`, {
+          credentials: "same-origin",
+        });
+        if (!res.ok) throw new Error("Preview failed");
+        const data = await res.json();
+        cachedProviders = Array.isArray(data.items) ? data.items : [];
+        if (providersStatusEl) providersStatusEl.textContent = data.message || `Found ${cachedProviders.length} provider(s).`;
+        renderNearbyProviders();
+      } catch (_) {
+        cachedProviders = [];
+        if (providersStatusEl) providersStatusEl.textContent = "Could not load nearby preview right now. You can still submit and choose a provider afterward.";
+        if (providersListEl) providersListEl.replaceChildren();
+      }
+    }
+
+    [sortByEl, minRatingEl, maxPriceEl, localityOnlyEl].forEach((ctrl) => {
+      if (ctrl) ctrl.addEventListener("change", renderNearbyProviders);
+    });
+    const refreshBtn = document.getElementById("refreshProvidersBtn");
+    if (refreshBtn) refreshBtn.addEventListener("click", fetchNearbyProviders);
+    document.querySelectorAll('input[name="category_id"]').forEach((r) => {
+      r.addEventListener("change", () => {
+        if (prefProviderInput) prefProviderInput.value = "";
+        fetchNearbyProviders();
+      });
+    });
+    const pinInputEl = document.getElementById("pin_code");
+    if (pinInputEl) {
+      pinInputEl.addEventListener("input", () => {
+        if (/^\d{6}$/.test(pinInputEl.value.trim())) fetchNearbyProviders();
+      });
+    }
+
+    const faultBanner = document.getElementById("faultSuggestionBanner");
+    const faultTextEl = document.getElementById("faultSuggestionText");
+    const applyFaultBtn = document.getElementById("applyFaultCategoryBtn");
+    let suggestedCatId = null;
+
+    function checkFaultSuggestion() {
+      const desc = (document.getElementById("description")?.value || "").toLowerCase();
+      const catRadios = Array.from(document.querySelectorAll('input[name="category_id"]'));
+      const currentCat = document.querySelector('input[name="category_id"]:checked');
+      if (!desc || !catRadios.length) return;
+
+      const rules = [
+        { keywords: ["tyre", "tire", "puncture", "flat"], match: ["puncture", "tyre", "tire"] },
+        { keywords: ["battery", "start", "jump"], match: ["battery", "jump", "electric"] },
+        { keywords: ["fuel", "petrol", "diesel"], match: ["fuel"] },
+        { keywords: ["tow", "towing", "accident"], match: ["tow"] },
+        { keywords: ["engine", "overheat", "brake", "clutch", "mechanic"], match: ["mechanic", "repair", "engine"] },
+      ];
+
+      let matchedRadio = null;
+      for (const rule of rules) {
+        if (rule.keywords.some((kw) => desc.includes(kw))) {
+          matchedRadio = catRadios.find((r) =>
+            rule.match.some((m) => (r.dataset.label || "").toLowerCase().includes(m))
+          );
+          if (matchedRadio) break;
+        }
+      }
+
+      if (matchedRadio && currentCat && matchedRadio.value !== currentCat.value && faultBanner && faultTextEl) {
+        suggestedCatId = matchedRadio.value;
+        faultTextEl.textContent = `Fault looks like "${matchedRadio.dataset.label}". Switch service category to see matching shops?`;
+        faultBanner.classList.remove("d-none");
+        faultBanner.classList.add("d-flex");
+      } else if (faultBanner) {
+        suggestedCatId = null;
+        faultBanner.classList.add("d-none");
+        faultBanner.classList.remove("d-flex");
+      }
+    }
+
+    if (applyFaultBtn) {
+      applyFaultBtn.addEventListener("click", () => {
+        if (!suggestedCatId) return;
+        const target = document.getElementById(`cat${suggestedCatId}`);
+        if (target) {
+          target.checked = true;
+          if (prefProviderInput) prefProviderInput.value = "";
+          checkFaultSuggestion();
+          fetchNearbyProviders();
+        }
+      });
+    }
+
+    const descEl = document.getElementById("description");
+    if (descEl) descEl.addEventListener("input", checkFaultSuggestion);
+
     document.querySelectorAll(".rr-problem-chip").forEach((chip) => {
       chip.addEventListener("click", function () {
         const ta = document.getElementById("description");
         if (!ta) return;
         const txt = chip.getAttribute("data-text") || "";
         ta.value = ta.value.trim() ? ta.value.trim() + ". " + txt : txt;
+        checkFaultSuggestion();
       });
     });
 
@@ -340,12 +621,9 @@
     }
 
     const form = document.getElementById("wizardForm");
+    const submitBtn = document.getElementById("submitBtn");
     if (form) {
       form.addEventListener("submit", async (event) => {
-        if (form.dataset.prepared === "true") {
-          delete form.dataset.prepared;
-          return;
-        }
         event.preventDefault();
         for (let step = 1; step <= 3; step += 1) {
           if (!validateStep(step)) {
@@ -353,11 +631,20 @@
             return;
           }
         }
+        const origText = submitBtn ? (submitBtn.dataset.originalText || submitBtn.textContent.trim()) : "";
+        if (submitBtn) {
+          submitBtn.dataset.originalText = origText;
+          submitBtn.disabled = true;
+          submitBtn.textContent = submitBtn.getAttribute("data-loading-text") || "Submitting request...";
+        }
         try {
           await photoCompression;
-          form.dataset.prepared = "true";
-          form.requestSubmit();
+          form.submit();
         } catch (_) {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = origText;
+          }
           window.alert("The selected photo could not be compressed. Choose another image or continue without one.");
         }
       });

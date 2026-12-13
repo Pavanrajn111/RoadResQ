@@ -76,13 +76,23 @@ def test_wizard_comparison_history_filter_and_privacy(app, client):
 
     client.post("/login", data={"email": "u3w@example.com", "password": "Password123!"})
 
-    # Wizard renders 4 steps & suggestion chips
+    # Wizard renders 4 steps, suggestion chips & nearby provider preview filters
     wiz = client.get("/customer/request/new").get_data(as_text=True)
     assert "Step 1: Select Your Vehicle" in wiz
     assert "rr-problem-chip" in wiz
     assert 'id="useLocationBtn"' in wiz
     assert "Shares your current location with OpenStreetMap" in wiz
     assert 'id="wizardForm" novalidate' in wiz
+    assert 'id="nearbyProvidersSection"' in wiz
+    assert 'id="wizMinRating"' in wiz
+    assert 'id="wizMaxPrice"' in wiz
+
+    # Match preview endpoint returns eligible providers for category + PIN
+    preview = client.get(f"/api/v1/providers/match-preview?category_id={cat_id}&pin_code=560038")
+    assert preview.status_code == 200
+    preview_data = preview.get_json()
+    assert len(preview_data["items"]) == 2
+    assert preview_data["items"][0]["locality"] == "Indiranagar"
 
     # Submit request via wizard
     submitted = client.post(
@@ -101,8 +111,14 @@ def test_wizard_comparison_history_filter_and_privacy(app, client):
     with app.app_context():
         req_id = db.session.query(BreakdownRequest).first().id
 
-    # Request detail shows comparison controls & hides provider phone before acceptance
+    # Request detail shows submitted fields, initial timeline, filters & hides provider phone before acceptance
     detail = client.get(f"/customer/requests/{req_id}").get_data(as_text=True)
+    assert "Request Submitted:" in detail
+    assert "Submitted:" in detail
+    assert "Four-Wheeler" in detail
+    assert "Breakdown request submitted" in detail
+    assert 'id="detMinRating"' in detail
+    assert 'id="detMaxPrice"' in detail
     assert "Compare Selected" in detail
     assert "9000000033" not in detail
 
@@ -120,3 +136,20 @@ def test_wizard_comparison_history_filter_and_privacy(app, client):
     assert "Flat rear tyre" in active_list
     comp_list = client.get("/customer/requests?filter=completed").get_data(as_text=True)
     assert "No Matching Requests" in comp_list
+
+    # Pre-selecting preferred_provider_id in wizard auto-sends the offer on submit
+    pre_sub = client.post(
+        "/customer/request/new",
+        data={
+            "vehicle_id": str(v_id),
+            "category_id": str(cat_id),
+            "pin_code": "560038",
+            "locality": "Indiranagar",
+            "landmark": "100ft Road",
+            "description": "Battery dead on roadside",
+            "preferred_provider_id": str(p1_id),
+        },
+        follow_redirects=True,
+    )
+    assert pre_sub.status_code == 200
+    assert "Provider response deadline" in pre_sub.get_data(as_text=True)
