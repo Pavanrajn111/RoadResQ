@@ -47,7 +47,7 @@ from app.services.passwords import (
     reset_password,
 )
 from app.services.availability import set_provider_availability
-from app.services.matching import find_matching_providers
+from app.services.matching import find_matching_providers, get_demo_indian_shops
 from app.services.quotations import decide_quotation, submit_quotation
 from app.services.reviews import submit_review
 from app.services.status_machine import transition_request_status, withdraw_assignment
@@ -674,6 +674,15 @@ def customer_request_detail(request_id: int):
             matches,
             key=lambda m: (-(m["rating_avg"] or -1.0), m["indicative_min_price"]),
         )
+    demo_shops = (
+        get_demo_indian_shops(
+            category_name=req.category.name if req.category else "",
+            pin_code=req.pin_code,
+            locality=req.locality,
+        )
+        if (req.status == "PENDING" and not has_active_offer and not matches)
+        else []
+    )
     return render_template(
         "customer/request_detail.html",
         page_title=f"Request {req.reference_number} — RoadResQ",
@@ -687,6 +696,7 @@ def customer_request_detail(request_id: int):
         assigned_provider_user=assigned_provider_user,
         has_active_offer=has_active_offer,
         matches=matches,
+        demo_shops=demo_shops,
         sort_by=sort_by,
     )
 

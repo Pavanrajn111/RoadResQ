@@ -36,7 +36,11 @@ from app.services.authz import get_current_user, require_auth, require_role
 from app.services.audit import log_audit
 from app.services.admin_analytics import get_request_analytics
 from app.services.availability import set_provider_availability
-from app.services.matching import find_matching_providers, find_matching_providers_for_criteria
+from app.services.matching import (
+    find_matching_providers,
+    find_matching_providers_for_criteria,
+    get_demo_indian_shops,
+)
 from app.services.quotations import decide_quotation, submit_quotation
 from app.services.passwords import (
     build_password_reset_link,
@@ -724,6 +728,7 @@ def get_request_photo(request_id: int):
 def preview_matching_providers():
     raw_cat = request.args.get("category_id")
     pin_code = (request.args.get("pin_code") or "").strip()
+    locality = (request.args.get("locality") or "").strip()
     try:
         category_id = int(raw_cat)  # type: ignore[arg-type]
     except (TypeError, ValueError) as exc:
@@ -741,11 +746,17 @@ def preview_matching_providers():
             {"pin_code": ["PIN code must be a valid 6-digit number."]},
         )
     matches = find_matching_providers_for_criteria(category_id=category_id, pin_code=pin_code)
-    msg = (
-        f"Found {len(matches)} verified provider(s) for PIN {pin_code}."
-        if matches
-        else f"No verified providers currently available in PIN {pin_code} for this service."
-    )
+    if matches:
+        msg = f"Found {len(matches)} verified provider(s) for PIN {pin_code}."
+    else:
+        cat = db.session.get(ServiceCategory, category_id)
+        matches = get_demo_indian_shops(
+            category_name=cat.name if cat else "",
+            pin_code=pin_code,
+            locality=locality,
+        )
+        area_text = f"{locality} ({pin_code})" if locality else f"PIN {pin_code}"
+        msg = f"Showing {len(matches)} nearby Indian mechanic & repair shops for {area_text}."
     return jsonify({"items": matches, "message": msg}), 200
 
 

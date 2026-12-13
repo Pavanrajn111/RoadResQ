@@ -94,6 +94,16 @@ def test_wizard_comparison_history_filter_and_privacy(app, client):
     assert len(preview_data["items"]) == 2
     assert preview_data["items"][0]["locality"] == "Indiranagar"
 
+    # Custom PIN/address falls back to Indian demo shops with varied ratings/prices at that locality
+    custom_preview = client.get(
+        f"/api/v1/providers/match-preview?category_id={cat_id}&pin_code=400001&locality=Andheri+West"
+    )
+    assert custom_preview.status_code == 200
+    custom_items = custom_preview.get_json()["items"]
+    assert len(custom_items) == 5
+    assert any("Andheri West" in item["locality"] for item in custom_items)
+    assert len({item["rating_avg"] for item in custom_items}) >= 4
+
     # Submit request via wizard
     submitted = client.post(
         "/customer/request/new",

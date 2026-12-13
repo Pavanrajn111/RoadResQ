@@ -278,9 +278,13 @@
           photoInput && photoInput.files && photoInput.files[0] ? photoInput.files[0].name : "None";
         const prefInput = document.getElementById("preferred_provider_id");
         const prefId = prefInput ? prefInput.value : "";
-        const prefMatch = cachedProviders.find((p) => String(p.provider_id) === String(prefId));
+        const prefMatch = cachedProviders.find(
+          (p) => String(p.provider_id) === String(selectedPreviewId || prefId)
+        );
         document.getElementById("revProvider").textContent = prefMatch
-          ? `${prefMatch.business_name} (Auto-send offer on submit)`
+          ? prefMatch.is_demo_preview
+            ? `${prefMatch.business_name} (Selected for inquiry)`
+            : `${prefMatch.business_name} (Auto-send offer on submit)`
           : "Choose after submitting";
       }
     }
@@ -317,6 +321,7 @@
     );
 
     let cachedProviders = [];
+    let selectedPreviewId = "";
     const prefProviderInput = document.getElementById("preferred_provider_id");
     const providersListEl = document.getElementById("nearbyProvidersList");
     const providersStatusEl = document.getElementById("nearbyProvidersStatus");
@@ -372,7 +377,7 @@
         return;
       }
 
-      const selectedId = prefProviderInput ? prefProviderInput.value : "";
+      const selectedId = selectedPreviewId || (prefProviderInput ? prefProviderInput.value : "");
       filtered.forEach((p) => {
         const col = document.createElement("div");
         col.className = "col-md-6";
@@ -401,8 +406,15 @@
         btn.className = isSelected ? "btn btn-primary btn-sm w-100" : "btn btn-outline-primary btn-sm w-100";
         btn.textContent = isSelected ? "Selected (Click to clear)" : "Pre-select Shop";
         btn.addEventListener("click", () => {
-          if (!prefProviderInput) return;
-          prefProviderInput.value = isSelected ? "" : String(p.provider_id);
+          if (isSelected) {
+            selectedPreviewId = "";
+            if (prefProviderInput) prefProviderInput.value = "";
+          } else {
+            selectedPreviewId = String(p.provider_id);
+            if (prefProviderInput) {
+              prefProviderInput.value = p.is_demo_preview ? "" : String(p.provider_id);
+            }
+          }
           renderNearbyProviders();
         });
 
@@ -417,6 +429,7 @@
     async function fetchNearbyProviders() {
       const catEl = document.querySelector('input[name="category_id"]:checked');
       const pinVal = (document.getElementById("pin_code")?.value || "").trim();
+      const locVal = (document.getElementById("locality")?.value || "").trim();
       if (!catEl || !/^\d{6}$/.test(pinVal)) {
         cachedProviders = [];
         if (providersStatusEl) providersStatusEl.textContent = "Enter a valid 6-digit PIN and service category in Step 2 to see nearby providers.";
@@ -425,9 +438,10 @@
       }
       if (providersStatusEl) providersStatusEl.textContent = "Searching nearby verified mechanics & repair shops...";
       try {
-        const res = await fetch(`/api/v1/providers/match-preview?category_id=${encodeURIComponent(catEl.value)}&pin_code=${encodeURIComponent(pinVal)}`, {
-          credentials: "same-origin",
-        });
+        const res = await fetch(
+          `/api/v1/providers/match-preview?category_id=${encodeURIComponent(catEl.value)}&pin_code=${encodeURIComponent(pinVal)}&locality=${encodeURIComponent(locVal)}`,
+          { credentials: "same-origin" }
+        );
         if (!res.ok) throw new Error("Preview failed");
         const data = await res.json();
         cachedProviders = Array.isArray(data.items) ? data.items : [];
@@ -455,6 +469,12 @@
     if (pinInputEl) {
       pinInputEl.addEventListener("input", () => {
         if (/^\d{6}$/.test(pinInputEl.value.trim())) fetchNearbyProviders();
+      });
+    }
+    const locInputEl = document.getElementById("locality");
+    if (locInputEl) {
+      locInputEl.addEventListener("change", () => {
+        if (/^\d{6}$/.test((pinInputEl?.value || "").trim())) fetchNearbyProviders();
       });
     }
 
