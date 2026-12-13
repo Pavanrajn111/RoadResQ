@@ -314,6 +314,16 @@ Shared REST API for the RoadResQ Web and Android clients. Updated before impleme
   - `200`: Image binary (`—`)
   - `404`: Request or photo not found (`ErrorResponse`)
 
+### `GET /providers/match-preview`
+- **Summary:** Preview eligible matching providers for a service category and 6-digit PIN code
+- **Tag:** Matching | **Operation ID:** `previewMatchingProviders` | **Auth:** Required
+- **Parameters:**
+  - `category_id` (query, required=True)
+  - `pin_code` (query, required=True)
+- **Responses:**
+  - `200`: Matching verified and available providers with estimates (`MatchListResponse`)
+  - `422`: Invalid category_id or pin_code (`ErrorResponse`)
+
 ### `GET /requests/{request_id}/matches`
 - **Summary:** List eligible matching providers for a pending breakdown request
 - **Tag:** Matching | **Operation ID:** `getMatchingProviders` | **Auth:** Required
@@ -887,6 +897,8 @@ Shared REST API for the RoadResQ Web and Android clients. Updated before impleme
 |---|---|---|---|
 | `provider_id` | `integer` | Yes |  |
 | `business_name` | `string` | Yes |  |
+| `locality` | `string` | No |  |
+| `pin_code` | `string` | No |  |
 | `indicative_min_price` | `integer` | Yes |  |
 | `indicative_max_price` | `integer` | Yes |  |
 | `is_estimate` | `boolean` | Yes | e.g. `True` |

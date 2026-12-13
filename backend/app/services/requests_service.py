@@ -15,6 +15,7 @@ from app.models.request import BreakdownRequest, CustomerProfile, ProviderAttemp
 from app.models.user import User
 from app.services.authz import require_owner_or_assigned
 from app.services.idempotency import check_idempotency, compute_request_hash, store_idempotency
+from app.services.notifications import create_notification
 from app.services.uploads import validate_and_save_photo
 
 _REF_ALPHABET = string.ascii_uppercase + string.digits
@@ -180,6 +181,15 @@ def create_breakdown_request(
     db.session.flush()
 
     body = req.to_dict()
+    create_notification(
+        user_id=customer.id,
+        event_type="REQUEST_SUBMITTED",
+        title="Request Submitted",
+        message=f"Breakdown request {req.reference_number} was submitted.",
+        entity_type="BreakdownRequest",
+        entity_id=req.id,
+        commit=False,
+    )
     store_idempotency(
         user_id=customer.id,
         operation=op,

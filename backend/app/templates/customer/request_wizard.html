@@ -2,7 +2,7 @@
 {% from "components/_macros.html" import empty_state, page_header %}
 
 {% block content %}
-  {{ page_header("Request Roadside Assistance", "Follow the 4 guided steps below. All prices shown afterward are estimates.") }}
+  {{ page_header("Request Roadside Assistance", "Follow the 5 guided steps below. All prices shown afterward are estimates.") }}
 
   {% if error_message %}
     <div class="alert alert-danger d-flex align-items-center gap-2" role="alert">
@@ -18,13 +18,14 @@
     <div class="card mb-4">
       <div class="card-body py-3">
         <div class="progress mb-2" style="height: 8px;" role="progressbar" aria-label="Wizard progress">
-          <div id="wizardProgressBar" class="progress-bar bg-warning" style="width: 25%;"></div>
+          <div id="wizardProgressBar" class="progress-bar bg-warning" style="width: 20%;"></div>
         </div>
-        <div class="d-flex justify-content-between small fw-semibold text-center">
+        <div class="d-flex justify-content-between small fw-semibold text-center flex-wrap gap-1">
           <span class="rr-step-label text-primary" data-step="1">1. Vehicle</span>
-          <span class="rr-step-label text-muted" data-step="2">2. Service &amp; Location</span>
-          <span class="rr-step-label text-muted" data-step="3">3. Issue &amp; Photo</span>
-          <span class="rr-step-label text-muted" data-step="4">4. Review</span>
+          <span class="rr-step-label text-muted" data-step="2">2. Category</span>
+          <span class="rr-step-label text-muted" data-step="3">3. Location</span>
+          <span class="rr-step-label text-muted" data-step="4">4. Issue &amp; Photo</span>
+          <span class="rr-step-label text-muted" data-step="5">5. Review</span>
         </div>
       </div>
     </div>
@@ -56,16 +57,16 @@
             {% endfor %}
           </div>
           <div class="d-flex justify-content-end">
-            <button type="button" class="btn rr-btn-primary wizard-next">Next: Service &amp; Location <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
+            <button type="button" class="btn rr-btn-primary wizard-next">Next: Breakdown Category <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
           </div>
         </div>
       </div>
 
-      {# Step 2: Service & Location #}
+      {# Step 2: Breakdown Category #}
       <div class="card wizard-step d-none" data-step="2">
         <div class="card-body p-4">
-          <h2 class="h5 fw-bold mb-3">Step 2: Service Category &amp; Location</h2>
-          <div class="row g-2 mb-3">
+          <h2 class="h5 fw-bold mb-3">Step 2: Select Breakdown Category</h2>
+          <div class="row g-2 mb-4">
             {% for c in categories %}
               <div class="col-md-6">
                 <input type="radio" class="btn-check" name="category_id" id="cat{{ c.id }}" value="{{ c.id }}" data-label="{{ c.name }}" {% if c.id == pre_c %}checked{% endif %} />
@@ -81,7 +82,17 @@
               </div>
             {% endfor %}
           </div>
+          <div class="d-flex justify-content-between">
+            <button type="button" class="btn btn-outline-secondary wizard-prev"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back</button>
+            <button type="button" class="btn rr-btn-primary wizard-next">Next: Location &amp; Landmark <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
+          </div>
+        </div>
+      </div>
 
+      {# Step 3: Location & Landmark #}
+      <div class="card wizard-step d-none" data-step="3">
+        <div class="card-body p-4">
+          <h2 class="h5 fw-bold mb-3">Step 3: Enter Location &amp; Landmark</h2>
           <div class="row g-3 mb-4">
             <div class="col-md-4">
               <label for="pin_code" class="form-label fw-semibold">6-Digit PIN Code</label>
@@ -119,10 +130,10 @@
         </div>
       </div>
 
-      {# Step 3: Issue & Optional Photo #}
-      <div class="card wizard-step d-none" data-step="3">
+      {# Step 4: Issue & Optional Photo #}
+      <div class="card wizard-step d-none" data-step="4">
         <div class="card-body p-4">
-          <h2 class="h5 fw-bold mb-3">Step 3: Describe the Problem &amp; Optional Photo</h2>
+          <h2 class="h5 fw-bold mb-3">Step 4: Problem Description &amp; Optional Photo</h2>
 
           <div class="mb-2 small text-muted">Common problem quick-fill:</div>
           <div class="d-flex flex-wrap gap-2 mb-3">
@@ -213,10 +224,10 @@
         </div>
       </div>
 
-      {# Step 4: Review & Confirm #}
-      <div class="card wizard-step d-none" data-step="4">
+      {# Step 5: Review & Confirm #}
+      <div class="card wizard-step d-none" data-step="5">
         <div class="card-body p-4">
-          <h2 class="h5 fw-bold mb-3">Step 4: Review &amp; Confirm</h2>
+          <h2 class="h5 fw-bold mb-3">Step 5: Review &amp; Confirm</h2>
           <dl class="row mb-4">
             <dt class="col-sm-3">Vehicle</dt>
             <dd class="col-sm-9" id="revVehicle">—</dd>
@@ -250,20 +261,26 @@
     if (!steps.length) return;
     let current = {{ wizard_step|default(1) }};
 
+    function notifyUser(msg, variant) {
+      if (window.RoadResQ && typeof window.RoadResQ.showToast === "function") {
+        window.RoadResQ.showToast(msg, variant || "warning");
+      }
+    }
+
     function showStep(n) {
       current = n;
       steps.forEach((el) => el.classList.toggle("d-none", Number(el.dataset.step) !== n));
       const bar = document.getElementById("wizardProgressBar");
-      if (bar) bar.style.width = (n * 25) + "%";
+      if (bar) bar.style.width = (n * 20) + "%";
       document.querySelectorAll(".rr-step-label").forEach((lbl) => {
         const s = Number(lbl.dataset.step);
         lbl.classList.toggle("text-primary", s <= n);
         lbl.classList.toggle("text-muted", s > n);
       });
-      if (n === 3) {
+      if (n === 4) {
         fetchNearbyProviders();
       }
-      if (n === 4) {
+      if (n === 5) {
         const vEl = document.querySelector('input[name="vehicle_id"]:checked');
         const cEl = document.querySelector('input[name="category_id"]:checked');
         document.getElementById("revVehicle").textContent = vEl ? vEl.dataset.label : "—";
@@ -301,11 +318,11 @@
         return false;
       }
       if (step === 1 && !document.querySelector('input[name="vehicle_id"]:checked')) {
-        window.alert("Select a vehicle to continue.");
+        notifyUser("Select a vehicle to continue.", "warning");
         return false;
       }
       if (step === 2 && !document.querySelector('input[name="category_id"]:checked')) {
-        window.alert("Select a service category to continue.");
+        notifyUser("Select a service category to continue.", "warning");
         return false;
       }
       return true;
@@ -313,7 +330,7 @@
 
     document.querySelectorAll(".wizard-next").forEach((btn) =>
       btn.addEventListener("click", () => {
-        if (validateStep(current)) showStep(Math.min(4, current + 1));
+        if (validateStep(current)) showStep(Math.min(5, current + 1));
       })
     );
     document.querySelectorAll(".wizard-prev").forEach((btn) =>
@@ -549,7 +566,7 @@
     if (locationButton) {
       locationButton.addEventListener("click", () => {
         if (!navigator.geolocation) {
-          window.alert("Location is unavailable in this browser. Enter PIN and locality manually.");
+          notifyUser("Location is unavailable in this browser. Enter PIN and locality manually.", "warning");
           return;
         }
         locationButton.disabled = true;
@@ -572,10 +589,10 @@
             if (pin) document.getElementById("pin_code").value = pin;
             if (locality) document.getElementById("locality").value = locality;
             if (!pin || !locality) {
-              window.alert("We could not find both a PIN and locality. Please fill in the missing fields manually.");
+              notifyUser("We could not find both a PIN and locality. Please fill in the missing fields manually.", "warning");
             }
           } catch (_) {
-            window.alert("Location lookup failed. Enter PIN and locality manually.");
+            notifyUser("Location lookup failed. Enter PIN and locality manually.", "warning");
           } finally {
             locationButton.disabled = false;
             locationButton.innerHTML = '<i class="bi bi-geo-alt" aria-hidden="true"></i> Use my location';
@@ -583,7 +600,7 @@
         }, () => {
           locationButton.disabled = false;
           locationButton.textContent = "Use my location";
-          window.alert("Location permission was denied or unavailable. Enter PIN and locality manually.");
+          notifyUser("Location permission was denied or unavailable. Enter PIN and locality manually.", "warning");
         }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
       });
     }
@@ -602,7 +619,7 @@
           };
           reader.readAsDataURL(photoInput.files[0]);
           photoCompression = compressPhoto(photoInput.files[0]).catch(() => {
-            window.alert("This photo could not be prepared. Choose another image or continue without one.");
+            notifyUser("This photo could not be prepared. Choose another image or continue without one.", "danger");
             photoInput.value = "";
           });
         }
@@ -645,7 +662,7 @@
     if (form) {
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
-        for (let step = 1; step <= 3; step += 1) {
+        for (let step = 1; step <= 4; step += 1) {
           if (!validateStep(step)) {
             showStep(step);
             return;
@@ -665,7 +682,7 @@
             submitBtn.disabled = false;
             submitBtn.textContent = origText;
           }
-          window.alert("The selected photo could not be compressed. Choose another image or continue without one.");
+          notifyUser("The selected photo could not be compressed. Choose another image or continue without one.", "danger");
         }
       });
     }

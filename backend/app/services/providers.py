@@ -18,10 +18,11 @@ from app.services.notifications import create_notification
 
 
 def paginate_query(query, page: int = 1, per_page: int = 20) -> tuple[list[Any], dict[str, int]]:
-    """Return (items, pagination_meta) for any SQLAlchemy query."""
+    """Return (items, pagination_meta) for any SQLAlchemy select or query."""
     page = max(1, page)
     per_page = min(max(1, per_page), 100)
-    pagination = db.paginate(query, page=page, per_page=per_page, error_out=False)
+    selectable = query.statement if hasattr(query, "statement") else query
+    pagination = db.paginate(selectable, page=page, per_page=per_page, error_out=False)
     return list(pagination.items), {
         "page": pagination.page,
         "per_page": pagination.per_page,

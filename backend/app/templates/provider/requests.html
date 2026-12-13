@@ -96,8 +96,8 @@
         const nextStatuses = offers.map((item) => item.status);
         const oldOffered = new Set(snapshot.filter((_, index) => states[index] === "OFFERED"));
         const hasNewOffer = offers.some((item) => item.outcome === "OFFERED" && !oldOffered.has(item.attempt_id));
-        if (hasNewOffer) {
-          window.alert("RoadResQ: You have a new provider offer. The response window is running.");
+        if (hasNewOffer && window.RoadResQ && typeof window.RoadResQ.showToast === "function") {
+          window.RoadResQ.showToast("New provider offer received. The response window is running.", "info");
         }
         if (
           nextIds.join(",") !== snapshot.join(",") ||

@@ -924,6 +924,36 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /providers/match-preview:
+    get:
+      summary: Preview eligible matching providers for a service category and 6-digit PIN code
+      operationId: previewMatchingProviders
+      tags: [Matching]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: category_id
+          required: true
+          schema: {type: integer}
+        - in: query
+          name: pin_code
+          required: true
+          schema: {type: string, pattern: "^[0-9]{6}$"}
+      responses:
+        "200":
+          description: Matching verified and available providers with estimates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchListResponse"
+        "422":
+          description: Invalid category_id or pin_code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /requests/{request_id}/matches:
     get:
       summary: List eligible matching providers for a pending breakdown request
@@ -2102,6 +2132,8 @@ components:
       properties:
         provider_id: {type: integer}
         business_name: {type: string}
+        locality: {type: string}
+        pin_code: {type: string}
         indicative_min_price: {type: integer}
         indicative_max_price: {type: integer}
         is_estimate: {type: boolean, example: true}

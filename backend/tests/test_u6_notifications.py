@@ -52,20 +52,21 @@ def test_notifications_lifecycle_and_ownership(app, client):
     p_notif_id = p_notifs[0]["id"]
     assert client.post(f"/api/v1/notifications/{p_notif_id}/read", headers=oh).status_code == 404
 
-    # 3. Provider accepts -> customer receives PROVIDER_ACCEPTED notification
+    # 3. Provider accepts -> customer has REQUEST_SUBMITTED + PROVIDER_ACCEPTED notifications
     assert client.post(f"/api/v1/provider/requests/{req_id}/accept", headers=ph).status_code == 200
-    assert client.get("/api/v1/notifications/unread-count", headers=ch).get_json()["unread_count"] == 1
+    assert client.get("/api/v1/notifications/unread-count", headers=ch).get_json()["unread_count"] == 2
 
     c_notifs = client.get("/api/v1/notifications", headers=ch).get_json()["items"]
     assert c_notifs[0]["event_type"] == "PROVIDER_ACCEPTED"
+    assert any(n["event_type"] == "REQUEST_SUBMITTED" for n in c_notifs)
 
     # 4. Mark one read & mark all read
     assert client.post(f"/api/v1/notifications/{c_notifs[0]['id']}/read", headers=ch).status_code == 200
-    assert client.get("/api/v1/notifications/unread-count", headers=ch).get_json()["unread_count"] == 0
+    assert client.get("/api/v1/notifications/unread-count", headers=ch).get_json()["unread_count"] == 1
 
     # Provider updates status -> another notification for customer -> mark-all-read
     assert client.post(f"/api/v1/provider/requests/{req_id}/status", headers=ph, json={"status": "ON_THE_WAY"}).status_code == 200
-    assert client.get("/api/v1/notifications/unread-count", headers=ch).get_json()["unread_count"] == 1
+    assert client.get("/api/v1/notifications/unread-count", headers=ch).get_json()["unread_count"] == 2
     assert client.post("/api/v1/notifications/read-all", headers=ch).status_code == 200
     assert client.get("/api/v1/notifications/unread-count", headers=ch).get_json()["unread_count"] == 0
 

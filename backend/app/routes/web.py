@@ -47,7 +47,7 @@ from app.services.passwords import (
     reset_password,
 )
 from app.services.availability import set_provider_availability
-from app.services.matching import find_matching_providers, get_demo_indian_shops
+from app.services.matching import find_matching_providers
 from app.services.quotations import decide_quotation, submit_quotation
 from app.services.reviews import submit_review
 from app.services.status_machine import transition_request_status, withdraw_assignment
@@ -526,13 +526,14 @@ def customer_request_new():
             form_values = request.form.to_dict()
             step_fields = {
                 1: {"vehicle_id"},
-                2: {"category_id", "pin_code", "locality", "landmark"},
-                3: {"description", "photo"},
+                2: {"category_id"},
+                3: {"pin_code", "locality", "landmark"},
+                4: {"description", "photo"},
             }
             invalid_fields = set(err.fields or {})
             wizard_step = next(
                 (step for step, fields in step_fields.items() if fields & invalid_fields),
-                4,
+                5,
             )
             return (
                 render_template(
@@ -674,15 +675,6 @@ def customer_request_detail(request_id: int):
             matches,
             key=lambda m: (-(m["rating_avg"] or -1.0), m["indicative_min_price"]),
         )
-    demo_shops = (
-        get_demo_indian_shops(
-            category_name=req.category.name if req.category else "",
-            pin_code=req.pin_code,
-            locality=req.locality,
-        )
-        if (req.status == "PENDING" and not has_active_offer and not matches)
-        else []
-    )
     return render_template(
         "customer/request_detail.html",
         page_title=f"Request {req.reference_number} — RoadResQ",
@@ -696,7 +688,6 @@ def customer_request_detail(request_id: int):
         assigned_provider_user=assigned_provider_user,
         has_active_offer=has_active_offer,
         matches=matches,
-        demo_shops=demo_shops,
         sort_by=sort_by,
     )
 
@@ -750,6 +741,7 @@ def admin_complaints():
             complaint.admin_note = (request.form.get("admin_note") or "").strip()[:4000] or None
             complaint.resolved_by_user_id = admin.id if status == "RESOLVED" else None
             from app.services.audit import log_audit
+            from app.services.notifications import create_notification
 
             log_audit(
                 actor_user_id=admin.id,
@@ -757,6 +749,15 @@ def admin_complaints():
                 entity_type="Complaint",
                 entity_id=complaint.id,
                 metadata={"status": status},
+                commit=False,
+            )
+            create_notification(
+                user_id=complaint.reporter_user_id,
+                event_type="COMPLAINT_UPDATED",
+                title="Complaint Status Updated",
+                message=f"Your complaint ({complaint.subject}) is now {status}.",
+                entity_type="Complaint",
+                entity_id=complaint.id,
                 commit=False,
             )
             db.session.commit()
@@ -1062,12 +1063,37 @@ def provider_requests():
                 )
                 flash("Request rejected.", "info")
             elif action == "submit_quotation":
-                amount_paise = int(float(request.form["amount_rupees"]) * 100)
+                labour = request.form.get("labour_rupees")
+                parts = request.form.get("parts_rupees")
+                extra = request.form.get("additional_rupees")
+                svc_desc = (request.form.get("service_description") or "").strip()
+                raw_notes = (request.form.get("notes") or "").strip()
+                if labour is not None or parts is not None or extra is not None:
+                    l_paise = int(round(float(labour or 0) * 100))
+                    p_paise = int(round(float(parts or 0) * 100))
+                    e_paise = int(round(float(extra or 0) * 100))
+                    if l_paise < 0 or p_paise < 0 or e_paise < 0:
+                        raise ValueError("Charges cannot be negative")
+                    amount_paise = l_paise + p_paise + e_paise
+                    parts_summary = []
+                    if svc_desc:
+                        parts_summary.append(svc_desc)
+                    from app.services.ui_helpers import format_paise
+
+                    parts_summary.append(
+                        f"Labour {format_paise(l_paise)}, Parts {format_paise(p_paise)}, Additional {format_paise(e_paise)}"
+                    )
+                    if raw_notes:
+                        parts_summary.append(raw_notes)
+                    notes_val: str | None = " | ".join(parts_summary)
+                else:
+                    amount_paise = int(round(float(request.form["amount_rupees"]) * 100))
+                    notes_val = raw_notes or None
                 submit_quotation(
                     provider_user=user,
                     request_id=req_id,
                     amount=amount_paise,
-                    notes=request.form.get("notes"),
+                    notes=notes_val,
                 )
                 flash("Quotation submitted.", "success")
             elif action == "update_status":
@@ -1369,7 +1395,7 @@ def admin_users():
         query = query.filter(User.role == role_filter)
     if q:
         query = query.filter((User.name.ilike(f"%{q}%")) | (User.email.ilike(f"%{q}%")))
-    pagination = db.paginate(query.order_by(User.id.desc()), page=max(1, page), per_page=20, error_out=False)
+    pagination = db.paginate(query.order_by(User.id.desc()).statement, page=max(1, page), per_page=20, error_out=False)
     return render_template(
         "admin/users.html",
         page_title="User Management — RoadResQ",
@@ -1391,7 +1417,7 @@ def admin_providers():
         query = query.filter(ProviderProfile.verification_status == status_filter)
     if q:
         query = query.filter(ProviderProfile.business_name.ilike(f"%{q}%"))
-    pagination = db.paginate(query.order_by(ProviderProfile.id.desc()), page=max(1, page), per_page=20, error_out=False)
+    pagination = db.paginate(query.order_by(ProviderProfile.id.desc()).statement, page=max(1, page), per_page=20, error_out=False)
     return render_template(
         "admin/providers.html",
         page_title="Provider Management — RoadResQ",
@@ -1455,7 +1481,7 @@ def admin_audit():
     if action_q:
         query = query.filter(AuditLog.action.ilike(f"%{action_q}%"))
     pagination = db.paginate(
-        query.order_by(AuditLog.created_at.desc(), AuditLog.id.desc()),
+        query.order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).statement,
         page=max(1, page),
         per_page=25,
         error_out=False,
@@ -1485,7 +1511,7 @@ def admin_requests():
             | (BreakdownRequest.locality.ilike(f"%{q}%"))
         )
     pagination = db.paginate(
-        query.order_by(BreakdownRequest.created_at.desc(), BreakdownRequest.id.desc()),
+        query.order_by(BreakdownRequest.created_at.desc(), BreakdownRequest.id.desc()).statement,
         page=max(1, page),
         per_page=20,
         error_out=False,

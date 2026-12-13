@@ -73,22 +73,50 @@
     <div class="card mb-4">
       <div class="card-body p-4">
         <h2 class="h5 fw-bold mb-3">Quotation Builder</h2>
-        <form method="post" action="{{ url_for('web.provider_requests') }}" class="row g-2 align-items-end mb-3">
+        <form method="post" action="{{ url_for('web.provider_requests') }}" class="row g-3 align-items-end mb-3" id="quotationBuilderForm">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
           <input type="hidden" name="action" value="submit_quotation" />
           <input type="hidden" name="request_id" value="{{ req.id }}" />
-          <div class="col-md-4">
-            <label for="amount_rupees" class="form-label fw-semibold">Amount (INR)</label>
-            <input type="number" min="0" step="1" class="form-control" id="amount_rupees" name="amount_rupees" required />
+          <div class="col-12">
+            <label for="service_description" class="form-label fw-semibold">Service Description</label>
+            <input type="text" class="form-control" id="service_description" name="service_description" maxlength="160" placeholder="e.g. Rear tyre replacement &amp; tube repair" required />
           </div>
-          <div class="col-md-5">
-            <label for="notes" class="form-label fw-semibold">Notes</label>
-            <input type="text" class="form-control" id="notes" name="notes" placeholder="Breakdown of parts/labour" />
+          <div class="col-6 col-md-3">
+            <label for="labour_rupees" class="form-label fw-semibold">Labour (INR)</label>
+            <input type="number" min="0" step="0.01" value="0" class="form-control rr-quote-part" id="labour_rupees" name="labour_rupees" required />
+          </div>
+          <div class="col-6 col-md-3">
+            <label for="parts_rupees" class="form-label fw-semibold">Parts (INR)</label>
+            <input type="number" min="0" step="0.01" value="0" class="form-control rr-quote-part" id="parts_rupees" name="parts_rupees" required />
+          </div>
+          <div class="col-6 col-md-3">
+            <label for="additional_rupees" class="form-label fw-semibold">Additional (INR)</label>
+            <input type="number" min="0" step="0.01" value="0" class="form-control rr-quote-part" id="additional_rupees" name="additional_rupees" required />
+          </div>
+          <div class="col-6 col-md-3">
+            <label for="amount_rupees" class="form-label fw-semibold">Total Amount (INR)</label>
+            <input type="number" min="0" step="0.01" class="form-control fw-bold" id="amount_rupees" name="amount_rupees" readonly required />
+          </div>
+          <div class="col-md-9">
+            <label for="notes" class="form-label fw-semibold">Notes (optional)</label>
+            <input type="text" class="form-control" id="notes" name="notes" placeholder="Warranty, parts details, or inspection notes" />
           </div>
           <div class="col-md-3">
             <button type="submit" class="btn rr-btn-primary w-100" data-loading-text="Sending...">Send Quotation</button>
           </div>
         </form>
+        <script>
+          (function () {
+            const parts = Array.from(document.querySelectorAll(".rr-quote-part"));
+            const totalEl = document.getElementById("amount_rupees");
+            function recalc() {
+              const sum = parts.reduce((acc, el) => acc + Math.max(0, Number(el.value || 0)), 0);
+              if (totalEl) totalEl.value = String(Number(sum.toFixed(2)));
+            }
+            parts.forEach((el) => el.addEventListener("input", recalc));
+            recalc();
+          })();
+        </script>
 
         {% if quotations %}
           <ul class="list-group list-group-flush">

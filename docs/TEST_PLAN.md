@@ -1,7 +1,7 @@
 # RoadResQ — Test Plan & Traceability Matrix
 
-**Backend Test Suite:** `backend/tests/` (`pytest`, 38 automated tests passing)
-**Mobile Test Suite:** `mobile/test/` (`flutter test`, executed in GitHub Actions CI)
+**Backend Test Suite:** `backend/tests/` (`pytest`, 61 automated tests passing, 0 warnings)
+**Mobile Test Suite:** `mobile/test/` (`flutter test`, 5 test files; executed in GitHub Actions CI)
 
 ---
 
@@ -32,4 +32,6 @@
 | Scenarios #13, #14 | Web-created request appears in mobile; mobile updates sync to web | `test_stage9_cross_platform_sync.py::test_web_created_request_appears_in_mobile_and_mobile_updates_sync_to_web` |
 | Scenario #15 & Idempotency | Offline retry / repeated `Idempotency-Key` creates no duplicate; 409 on mismatch | `test_stage3_requests_uploads.py::test_idempotency_replay_and_conflict_on_request_creation`, `test_stage9_cross_platform_sync.py::test_offline_retry_does_not_create_duplicate_requests`, `mobile/test/stage9_sync_retry_test.dart` |
 | Security, A11y & DB | Security headers, skip link, IST filter, FK pragma, seed, prod reset guard | `test_smoke.py::test_sqlite_foreign_keys_pragma_is_enabled`, `test_stage6_hardening_e2e.py::*` |
-| Mobile UI & Models | OpenAPI model parsing, `ApiException`, `SafetyNoticeCard`, `StatusBadge` | `mobile/test/api_error_and_models_test.dart`, `mobile/test/stage8_flows_test.dart` |
+| Mobile UI & Models | OpenAPI model parsing, `ApiException`, `SafetyNoticeCard`, `StatusBadge` | `mobile/test/api_error_and_models_test.dart`, `mobile/test/stage8_flows_test.dart`, `mobile/test/u6_notifications_test.dart`, `mobile/test/u8_ui_upgrade_test.dart` |
+| Web UI, PWA & Notifications | Design system, public/help, customer/provider/admin web, notifications, PWA | `test_u1_design_system.py`, `test_u2_public_auth_help.py`, `test_u3_customer_web.py`, `test_u4_provider_web.py`, `test_u5_admin_web.py`, `test_u6_notifications.py`, `test_u7_backend_additions.py`, `test_u9_pwa_accessibility.py` |
+| Deep Audit Regressions | Matching exclusions, itemized decimal quotations, reviews, pre-acceptance privacy, complaint/request notifications | `test_final_audit_regressions.py::test_matching_edge_cases_and_real_empty_behavior`, `test_final_audit_regressions.py::test_quotations_reviews_privacy_and_complaint_notifications` |
