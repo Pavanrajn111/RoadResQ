@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/_macros.html" import page_header, request_timeline, status_chip %}
+{% from "components/_macros.html" import page_header, request_timeline, service_icon, status_chip, vehicle_icon %}
 
 {% block content %}
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -10,8 +10,22 @@
     {{ status_chip(req.status) }}
   </div>
 
-  <div class="card mb-4">
+  <div class="card rr-card-accent-navy mb-4">
     <div class="card-body p-4">
+      <div class="d-flex flex-wrap align-items-center gap-3 pb-3 mb-3 border-bottom">
+        {{ service_icon(req.category.name, 'md') }}
+        <div class="flex-grow-1">
+          <div class="fw-bold fs-5">{{ req.category.name }}</div>
+          <div class="small text-muted">{{ req.locality }} ({{ req.pin_code }}) · Landmark: {{ req.landmark }}</div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          {{ vehicle_icon(req.vehicle.vehicle_type) }}
+          <div class="small">
+            <div class="fw-semibold">{{ req.vehicle.make }} {{ req.vehicle.model }}</div>
+            <code>{{ req.vehicle.registration_number }}</code>
+          </div>
+        </div>
+      </div>
       <dl class="row mb-3">
         <dt class="col-sm-3">Service Category</dt>
         <dd class="col-sm-9">{{ req.category.name }}</dd>

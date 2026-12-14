@@ -1,27 +1,18 @@
 {% extends "base.html" %}
-{% from "components/_macros.html" import status_chip %}
-
-{% block full_safety_notice %}
-<div class="container mt-3">
-  <div class="alert rr-safety-banner mb-0" role="note" aria-label="Full safety notice">
-    <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
-    <strong>Safety Notice:</strong> RoadResQ is <strong>not</strong> an emergency service.
-    In immediate danger or a medical, police, or fire emergency, contact your local emergency services.
-    The initial version has no live GPS tracking, no guaranteed arrival time, and no online payments.
-    All prices shown before a confirmed quotation are estimates.
-  </div>
-</div>
-{% endblock %}
+{% from "components/_macros.html" import status_chip, service_icon %}
 
 {% block content %}
 {# Hero Section #}
-<section class="card border-0 overflow-hidden mb-4" style="background: linear-gradient(135deg, var(--rr-navy) 0%, #163763 100%); color: #FFFFFF;">
-  <div class="card-body p-4 p-lg-5">
+<section class="rr-hero mb-4">
+  <div class="p-4 p-lg-5">
     <div class="row align-items-center g-4">
       <div class="col-lg-8">
-        <span class="badge bg-warning text-dark mb-3 fw-semibold">Calm in a Crisis • Two-Wheelers &amp; Four-Wheelers</span>
+        <span class="rr-hero-badge mb-3">
+          <i class="bi bi-shield-check" aria-hidden="true"></i>
+          Calm in a Crisis • Two-Wheelers &amp; Four-Wheelers
+        </span>
         <h1 class="display-6 fw-bold mb-3">Structured Roadside Assistance with Verified Local Providers</h1>
-        <p class="lead text-light opacity-90 mb-4">
+        <p class="lead opacity-90 mb-4" style="color: rgba(255,255,255,0.88);">
           Report a vehicle breakdown by PIN code, compare admin-verified nearby garages with clear estimates, and follow every step of your service in one place.
         </p>
         <div class="d-flex flex-wrap gap-3">
@@ -36,12 +27,12 @@
         </div>
       </div>
       <div class="col-lg-4">
-        <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18);">
+        <div class="rr-hero-glass p-3 p-lg-4">
           <h2 class="h6 fw-bold text-warning mb-3"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Why RoadResQ?</h2>
           <ul class="list-unstyled small mb-0 d-grid gap-2">
-            <li><i class="bi bi-shield-check text-warning me-2" aria-hidden="true"></i>Admin-verified local workshops</li>
-            <li><i class="bi bi-receipt text-warning me-2" aria-hidden="true"></i>Clear indicative estimates &amp; quotations</li>
-            <li><i class="bi bi-clock-history text-warning me-2" aria-hidden="true"></i>Full timestamped status history</li>
+            <li class="d-flex align-items-center gap-2"><i class="bi bi-shield-check text-warning" aria-hidden="true"></i><span>Admin-verified local workshops</span></li>
+            <li class="d-flex align-items-center gap-2"><i class="bi bi-receipt text-warning" aria-hidden="true"></i><span>Clear indicative estimates &amp; quotations</span></li>
+            <li class="d-flex align-items-center gap-2"><i class="bi bi-clock-history text-warning" aria-hidden="true"></i><span>Full timestamped status history</span></li>
           </ul>
         </div>
       </div>
@@ -89,21 +80,22 @@
   {% if categories %}
     <div class="row g-3">
       {% for cat in categories %}
+        {% set cat_meta = service_category_meta(cat.name) %}
         <div class="col-sm-6 col-lg-4">
           <div class="card rr-card-interactive h-100">
-            <div class="card-body">
-              <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                <h3 class="h6 fw-bold mb-0">
-                  <i class="bi bi-wrench-adjustable text-warning me-1" aria-hidden="true"></i>
-                  {{ cat.name }}
-                </h3>
-                {% if cat.requires_quotation %}
-                  <span class="badge bg-info-subtle text-info-emphasis">Quotation Required</span>
-                {% else %}
-                  <span class="badge bg-secondary-subtle text-secondary-emphasis">Estimate Only</span>
-                {% endif %}
+            <div class="card-body d-flex align-items-start gap-3">
+              {{ service_icon(cat.name, 'md') }}
+              <div class="flex-grow-1 min-w-0">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-1">
+                  <h3 class="h6 fw-bold mb-0">{{ cat.name }}</h3>
+                  {% if cat.requires_quotation %}
+                    <span class="rr-status-chip rr-chip-info py-1 px-2" style="font-size: 0.72rem;">Quotation Required</span>
+                  {% else %}
+                    <span class="rr-status-chip rr-chip-neutral py-1 px-2" style="font-size: 0.72rem;">Estimate Only</span>
+                  {% endif %}
+                </div>
+                <p class="small text-muted mb-0">{{ cat.description or cat_meta.short_description }}</p>
               </div>
-              <p class="small text-muted mb-0">{{ cat.description or "Roadside assistance service." }}</p>
             </div>
           </div>
         </div>

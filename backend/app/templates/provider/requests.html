@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/_macros.html" import empty_state, page_header, status_chip %}
+{% from "components/_macros.html" import empty_state, page_header, service_icon, status_chip, vehicle_icon %}
 
 {% block content %}
   {{ page_header("Provider Requests", "Review incoming offers, manage active jobs, and view completed requests.") }}
@@ -14,20 +14,29 @@
     <div class="row g-3">
       {% for att, req in items %}
         <div class="col-12">
-          <div class="card">
+          <div class="card rr-card-interactive {% if att.outcome == 'OFFERED' %}rr-card-accent-amber{% endif %}">
             <div class="card-body p-4">
-              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                <div>
-                  <strong class="h6 mb-0"><code>{{ req.reference_number }}</code></strong>
-                  <span class="ms-2">{{ req.category.name }} · {{ req.vehicle.make }} {{ req.vehicle.model }}</span>
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-2">
+                <div class="d-flex align-items-center gap-3">
+                  {{ service_icon(req.category.name, 'md') }}
+                  <div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                      <strong class="h6 mb-0"><code>{{ req.reference_number }}</code></strong>
+                      <span class="fw-semibold">{{ req.category.name }}</span>
+                    </div>
+                    <div class="small text-muted d-flex align-items-center gap-1 mt-1">
+                      <i class="bi {{ vehicle_type_icon(req.vehicle.vehicle_type) }}" aria-hidden="true"></i>
+                      <span>{{ req.vehicle.make }} {{ req.vehicle.model }} · {{ req.locality }} ({{ req.pin_code }})</span>
+                    </div>
+                  </div>
                 </div>
-                <div class="d-flex gap-2">
+                <div class="d-flex flex-wrap gap-2">
                   {{ status_chip(att.outcome) }}
                   {{ status_chip(req.status) }}
                 </div>
               </div>
               <p class="small text-muted mb-2">
-                Area: {{ req.locality }} ({{ req.pin_code }}) · Landmark: {{ req.landmark }}
+                <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Landmark: {{ req.landmark }}
               </p>
               <p class="mb-3">{{ req.description }}</p>
 

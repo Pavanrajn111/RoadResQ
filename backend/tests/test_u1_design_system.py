@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from app import create_app
 from app.extensions import db
-from app.services.ui_helpers import format_paise, format_paise_range, get_status_meta
+from app.services.ui_helpers import (
+    format_paise,
+    format_paise_range,
+    get_service_category_meta,
+    get_status_meta,
+    get_vehicle_type_icon,
+)
 
 
 def test_ui_helpers_status_meta_and_currency_formatting():
@@ -37,6 +43,16 @@ def test_ui_helpers_status_meta_and_currency_formatting():
     assert format_paise(25050) == "₹250.50"
     assert format_paise(None) == "—"
     assert format_paise_range(25000, 50000) == "Estimate ₹250–₹500"
+
+    assert get_service_category_meta("Puncture Repair")["icon"] == "bi-disc-fill"
+    assert get_service_category_meta("Battery Assistance")["icon"] == "bi-battery-charging"
+    assert get_service_category_meta("Mechanic")["icon"] == "bi-tools"
+    assert get_service_category_meta("Towing")["icon"] == "bi-truck"
+    assert get_service_category_meta("Emergency Fuel")["icon"] == "bi-fuel-pump-fill"
+    assert get_service_category_meta("Custom Admin Category")["icon"] == "bi-gear-wide-connected"
+
+    assert get_vehicle_type_icon("TWO_WHEELER") == "bi-scooter"
+    assert get_vehicle_type_icon("FOUR_WHEELER") == "bi-car-front-fill"
 
 
 def test_self_hosted_assets_served_and_no_cdn_in_html(client):

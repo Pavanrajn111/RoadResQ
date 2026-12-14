@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/network/api_exception.dart';
+import '../../core/theme/app_theme.dart';
 import '../../models/auth_models.dart';
 import '../../models/domain_models.dart';
 import '../../providers/app_providers.dart';
 import '../../widgets/safety_notice_card.dart';
+import '../../widgets/shared_states.dart';
 import '../../widgets/status_badge.dart';
 
 class CustomerHomeScreen extends ConsumerStatefulWidget {
@@ -104,13 +106,51 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen>
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const SafetyNoticeCard(),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              onPressed: () => context.push('/customer/request/new').then((_) => _load()),
-              icon: const Icon(Icons.build_circle_outlined),
-              label: const Text('Request Assistance'),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [RoadResQColors.navy, RoadResQColors.darkNavySurface],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: RoadResQColors.amber.withValues(alpha: 0.35)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Calm in a Crisis',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: RoadResQColors.amber,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Hello, ${widget.user.name}',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                        ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Report a vehicle breakdown and connect with verified local garages.',
+                    style: TextStyle(color: Colors.white70, fontSize: 13),
+                  ),
+                  const SizedBox(height: 14),
+                  ElevatedButton.icon(
+                    onPressed: () => context.push('/customer/request/new').then((_) => _load()),
+                    icon: const Icon(Icons.build_circle_outlined),
+                    label: const Text('Request Assistance'),
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(height: 12),
+            const SafetyNoticeCard(),
             const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: () => context.push('/customer/vehicles'),
@@ -136,24 +176,14 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen>
                 child: Center(child: CircularProgressIndicator()),
               )
             else if (_error != null)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      Text(_error!),
-                      const SizedBox(height: 8),
-                      TextButton(onPressed: _load, child: const Text('Retry')),
-                    ],
-                  ),
-                ),
-              )
+              ErrorRetryView(message: _error!, onRetry: _load)
             else if (_requests.isEmpty)
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('No breakdown requests yet. Tap "Request Assistance" when needed.'),
-                ),
+              EmptyStateView(
+                icon: Icons.build_circle_outlined,
+                title: 'No breakdown requests yet',
+                message: 'Tap "Request Assistance" when you need roadside help.',
+                actionLabel: 'Request Assistance',
+                onAction: () => context.push('/customer/request/new').then((_) => _load()),
               )
             else
               ..._requests.map(

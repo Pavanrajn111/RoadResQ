@@ -2,7 +2,28 @@
 {% from "components/_macros.html" import page_header, stat_tile %}
 
 {% block content %}
-  {{ page_header("Admin Overview", "Platform statistics derived from stored database records.", url_for('web.admin_verification'), "Verification Queue", "bi-shield-check") }}
+  <section class="rr-hero mb-4">
+    <div class="p-4">
+      <div class="row align-items-center g-3">
+        <div class="col-lg-8">
+          <span class="rr-hero-badge mb-2">
+            <i class="bi bi-shield-lock" aria-hidden="true"></i>
+            Administrator Operations
+          </span>
+          <h1 class="h2 fw-bold mb-1">Admin Overview</h1>
+          <p class="mb-0" style="color: rgba(255,255,255,0.85);">
+            Platform statistics derived from stored database records. Review verifications, monitor requests, and manage categories.
+          </p>
+        </div>
+        <div class="col-lg-4 text-lg-end">
+          <a href="{{ url_for('web.admin_verification') }}" class="btn rr-btn-primary d-inline-flex align-items-center gap-2">
+            <i class="bi bi-shield-check" aria-hidden="true"></i>
+            <span>Verification Queue ({{ stats.pending_providers }})</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <div class="row g-3 mb-4">
     <div class="col-sm-6 col-lg-4">{{ stat_tile("Total Users", stats.total_users, "bi-people", "info") }}</div>

@@ -27,7 +27,9 @@
     <nav class="navbar navbar-expand-lg navbar-dark rr-navbar" aria-label="Primary navigation">
       <div class="container">
         <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ url_for('web.index') }}">
-          <i class="bi bi-shield-check text-warning" aria-hidden="true"></i>
+          <span class="rr-brand-mark" aria-hidden="true">
+            <i class="bi bi-shield-check"></i>
+          </span>
           <span>RoadResQ</span>
         </a>
         <button
@@ -190,25 +192,6 @@
       </div>
     </nav>
 
-    {# Compact Safety Strip + Details Modal (replaces repeated large banner) #}
-    <div class="rr-safety-strip py-1" role="note" aria-label="Safety notice">
-      <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span>
-          <i class="bi bi-info-circle-fill me-1" aria-hidden="true"></i>
-          <strong>Not an emergency service.</strong> No live GPS, guaranteed ETA, or online payments in v1. Prices are estimates.
-        </span>
-        <button
-          type="button"
-          class="btn btn-link btn-sm p-0 text-decoration-underline"
-          style="min-height: 32px; color: inherit;"
-          data-bs-toggle="modal"
-          data-bs-target="#rrSafetyModal"
-        >
-          Safety &amp; Scope Details
-        </button>
-      </div>
-    </div>
-
     {% block full_safety_notice %}{% endblock %}
 
     <div class="container mt-3">
@@ -279,8 +262,17 @@
     <footer class="rr-footer py-3 mt-auto">
       <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 small">
         <span>RoadResQ — Smart Vehicle Breakdown &amp; Roadside Assistance Coordination</span>
-        <span>
+        <span class="d-flex align-items-center gap-3">
           <a href="{{ url_for('web.help_page') }}" class="text-decoration-none">Help &amp; FAQ</a>
+          <button
+            type="button"
+            class="btn btn-link btn-sm p-0 text-decoration-none text-muted"
+            style="min-height: auto;"
+            data-bs-toggle="modal"
+            data-bs-target="#rrSafetyModal"
+          >
+            Safety &amp; Scope
+          </button>
         </span>
       </div>
     </footer>

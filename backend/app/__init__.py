@@ -99,7 +99,13 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     # CSRF protection for state-changing web requests & template helpers
     from app.services.authz import get_current_user
     from app.services.csrf import get_csrf_token, validate_csrf_token
-    from app.services.ui_helpers import format_paise, format_paise_range, get_status_meta
+    from app.services.ui_helpers import (
+        format_paise,
+        format_paise_range,
+        get_service_category_meta,
+        get_status_meta,
+        get_vehicle_type_icon,
+    )
 
     @app.before_request
     def _enforce_web_csrf():
@@ -120,6 +126,8 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
 
     app.jinja_env.globals["status_meta"] = get_status_meta
     app.jinja_env.globals["format_paise_range"] = format_paise_range
+    app.jinja_env.globals["service_category_meta"] = get_service_category_meta
+    app.jinja_env.globals["vehicle_type_icon"] = get_vehicle_type_icon
     app.add_template_filter(format_paise, name="paise")
 
     @app.template_filter("ist")

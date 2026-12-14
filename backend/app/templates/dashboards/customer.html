@@ -1,15 +1,55 @@
 {% extends "base.html" %}
-{% from "components/_macros.html" import empty_state, page_header, request_timeline, stat_tile, status_chip %}
+{% from "components/_macros.html" import empty_state, request_timeline, stat_tile, status_chip, vehicle_icon %}
 
 {% block content %}
-  {{ page_header("Customer Dashboard", "Manage your vehicles, submit breakdown requests, and track active assistance.", url_for('web.customer_request_new'), "Request Assistance", "bi-tools") }}
+  {# Premium Welcome Hero #}
+  <section class="rr-hero mb-4">
+    <div class="p-4 p-lg-4">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-8">
+          <span class="rr-hero-badge mb-2">
+            <i class="bi bi-shield-check" aria-hidden="true"></i>
+            Calm in a Crisis • Roadside Coordination
+          </span>
+          <h1 class="h2 fw-bold mb-2">Welcome back, {{ current_user.name }}</h1>
+          <p class="mb-3" style="color: rgba(255,255,255,0.86);">
+            Need help on the road? Submit a breakdown request in under a minute and compare verified local providers.
+          </p>
+          <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('web.customer_request_new') }}" class="btn rr-btn-primary btn-lg d-inline-flex align-items-center gap-2">
+              <i class="bi bi-tools" aria-hidden="true"></i>
+              <span>Request Assistance</span>
+            </a>
+            <a href="{{ url_for('web.notifications_page') }}" class="btn btn-outline-light d-inline-flex align-items-center gap-2">
+              <i class="bi bi-bell" aria-hidden="true"></i>
+              <span>Notifications{% if unread_notification_count > 0 %} ({{ unread_notification_count }}){% endif %}</span>
+            </a>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="rr-hero-glass p-3">
+            <div class="row g-2 text-center">
+              <div class="col-6">
+                <div class="small" style="color: rgba(255,255,255,0.75);">Saved Vehicles</div>
+                <div class="h3 fw-bold mb-0 text-warning">{{ vehicles | length }}</div>
+              </div>
+              <div class="col-6">
+                <div class="small" style="color: rgba(255,255,255,0.75);">Recent Requests</div>
+                <div class="h3 fw-bold mb-0 text-white">{{ recent_requests | length }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
   {% if active_request %}
-    <div class="card border-primary mb-4">
+    <div class="card rr-card-accent-amber mb-4">
       <div class="card-body p-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div>
-            <span class="small text-muted d-block">Active Breakdown Request</span>
+            <span class="small text-muted d-block fw-semibold">Active Breakdown Request</span>
             <h2 class="h5 fw-bold mb-0">
               <code>{{ active_request.reference_number }}</code>
               — {{ active_request.locality }} ({{ active_request.pin_code }})
@@ -29,27 +69,33 @@
   <div class="row g-3">
     <div class="col-lg-5">
       <div class="card h-100">
-        <div class="card-body">
+        <div class="card-body p-4">
           <div class="d-flex justify-content-between align-items-center mb-3">
             <h2 class="h5 fw-bold mb-0">Saved Vehicles</h2>
             <a href="{{ url_for('web.customer_vehicles') }}" class="btn btn-outline-secondary btn-sm">Manage</a>
           </div>
           {% if vehicles %}
-            <ul class="list-group list-group-flush">
+            <div class="d-grid gap-2">
               {% for v in vehicles %}
-                <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
-                  <div>
-                    <i class="bi {{ 'bi-bicycle' if v.vehicle_type == 'TWO_WHEELER' else 'bi-car-front-fill' }} text-warning me-2" aria-hidden="true"></i>
-                    <strong>{{ v.make }} {{ v.model }}</strong>
-                    <span class="small text-muted">({{ v.registration_number }})</span>
-                    {% if loop.first %}
-                      <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">Default</span>
-                    {% endif %}
+                <div class="p-3 rounded-3 border d-flex flex-wrap justify-content-between align-items-center gap-2">
+                  <div class="d-flex align-items-center gap-3">
+                    {{ vehicle_icon(v.vehicle_type) }}
+                    <div>
+                      <div class="fw-bold">
+                        {{ v.make }} {{ v.model }}
+                        {% if loop.first %}
+                          <span class="badge bg-warning text-dark ms-1">Default</span>
+                        {% endif %}
+                      </div>
+                      <div class="small text-muted">
+                        <code>{{ v.registration_number }}</code> · {{ "Two-Wheeler" if v.vehicle_type == "TWO_WHEELER" else "Four-Wheeler" }}
+                      </div>
+                    </div>
                   </div>
                   <a href="{{ url_for('web.customer_request_new', vehicle_id=v.id) }}" class="btn btn-outline-primary btn-sm">Request</a>
-                </li>
+                </div>
               {% endfor %}
-            </ul>
+            </div>
           {% else %}
             {{ empty_state("No Saved Vehicles", "Add a two-wheeler or four-wheeler before requesting assistance.", "bi-car-front", url_for('web.customer_vehicles'), "Add Vehicle") }}
           {% endif %}
@@ -59,7 +105,7 @@
 
     <div class="col-lg-7">
       <div class="card h-100">
-        <div class="card-body">
+        <div class="card-body p-4">
           <div class="d-flex justify-content-between align-items-center mb-3">
             <h2 class="h5 fw-bold mb-0">Recent Requests</h2>
             <a href="{{ url_for('web.customer_requests') }}" class="btn btn-outline-secondary btn-sm">View All</a>
@@ -67,12 +113,12 @@
           {% if recent_requests %}
             <ul class="list-group list-group-flush">
               {% for r in recent_requests %}
-                <li class="list-group-item px-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <li class="list-group-item px-0 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                   <div>
-                    <a href="{{ url_for('web.customer_request_detail', request_id=r.id) }}" class="fw-semibold text-decoration-none">
+                    <a href="{{ url_for('web.customer_request_detail', request_id=r.id) }}" class="fw-bold text-decoration-none">
                       <code>{{ r.reference_number }}</code>
                     </a>
-                    <span class="small text-muted ms-2">{{ r.locality }} ({{ r.pin_code }})</span>
+                    <div class="small text-muted">{{ r.locality }} ({{ r.pin_code }}) · {{ r.created_at | ist }}</div>
                   </div>
                   <div class="d-flex align-items-center gap-2">
                     {{ status_chip(r.status) }}
@@ -80,6 +126,7 @@
                       href="{{ url_for('web.customer_request_new', vehicle_id=r.vehicle_id, category_id=r.category_id, pin_code=r.pin_code, locality=r.locality) }}"
                       class="btn btn-outline-secondary btn-sm"
                       title="Quick re-request"
+                      aria-label="Quick re-request for {{ r.reference_number }}"
                     >
                       <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
                     </a>

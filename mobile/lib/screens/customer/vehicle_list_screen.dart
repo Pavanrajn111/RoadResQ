@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/api_exception.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/ui/service_category_meta.dart';
 import '../../models/domain_models.dart';
 import '../../providers/app_providers.dart';
+import '../../widgets/shared_states.dart';
 
 class VehicleListScreen extends ConsumerStatefulWidget {
   const VehicleListScreen({super.key});
@@ -118,35 +121,61 @@ class _VehicleListScreenState extends ConsumerState<VehicleListScreen> {
         label: const Text('Add Vehicle'),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Padding(
+              padding: EdgeInsets.all(16),
+              child: Column(children: [SkeletonCard(), SkeletonCard()]),
+            )
           : _error != null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_error!),
-                      TextButton(onPressed: _load, child: const Text('Retry')),
-                    ],
-                  ),
-                )
+              ? ErrorRetryView(message: _error!, onRetry: _load)
               : _vehicles.isEmpty
-                  ? const Center(child: Text('No vehicles saved yet. Tap "Add Vehicle".'))
+                  ? EmptyStateView(
+                      icon: Icons.directions_car_outlined,
+                      title: 'No vehicles saved yet',
+                      message: 'Add a two-wheeler or four-wheeler for faster breakdown reporting.',
+                      actionLabel: 'Add Vehicle',
+                      onAction: _showAddDialog,
+                    )
                   : ListView.builder(
                       padding: const EdgeInsets.all(16),
                       itemCount: _vehicles.length,
                       itemBuilder: (_, i) {
                         final v = _vehicles[i];
                         return Card(
+                          margin: const EdgeInsets.only(bottom: 10),
                           child: ListTile(
-                            leading: Icon(
-                              v.vehicleType == 'TWO_WHEELER'
-                                  ? Icons.two_wheeler
-                                  : Icons.directions_car,
+                            leading: CircleAvatar(
+                              backgroundColor: RoadResQColors.amber.withValues(alpha: 0.18),
+                              foregroundColor: RoadResQColors.navy,
+                              child: Icon(ServiceCategoryMeta.vehicleIcon(v.vehicleType)),
                             ),
-                            title: Text('${v.make} ${v.model}'),
-                            subtitle: Text('${v.registrationNumber} • ${v.vehicleType}'),
+                            title: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    '${v.make} ${v.model}',
+                                    style: const TextStyle(fontWeight: FontWeight.w700),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (i == 0) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: RoadResQColors.amber.withValues(alpha: 0.2),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: const Text(
+                                      'Default',
+                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            subtitle: Text('${v.registrationNumber} • ${v.vehicleType == 'TWO_WHEELER' ? 'Two-Wheeler' : 'Four-Wheeler'}'),
                             trailing: IconButton(
-                              icon: const Icon(Icons.delete_outline),
+                              icon: const Icon(Icons.delete_outline, color: RoadResQColors.danger),
                               onPressed: () async {
                                 await ref.read(customerRepositoryProvider).deleteVehicle(v.id);
                                 await _load();

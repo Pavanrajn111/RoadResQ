@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/_macros.html" import page_header %}
+{% from "components/_macros.html" import page_header, service_icon %}
 
 {% block content %}
   {{ page_header("Request Analytics", "Operational counts by reported locality and category; provider response time is offer-to-acceptance.") }}
@@ -36,8 +36,14 @@
         {% set max_category = analytics.by_category|map(attribute='request_count')|max if analytics.by_category else 1 %}
         {% for row in analytics.by_category %}
           <div class="mb-3">
-            <div class="d-flex justify-content-between small"><span>{{ row.category }}</span><strong>{{ row.request_count }}</strong></div>
-            <div class="progress" role="progressbar" aria-label="Requests for {{ row.category }}">
+            <div class="d-flex justify-content-between align-items-center small mb-1">
+              <span class="d-inline-flex align-items-center gap-2">
+                {{ service_icon(row.category, 'sm') }}
+                <span class="fw-semibold">{{ row.category }}</span>
+              </span>
+              <strong>{{ row.request_count }}</strong>
+            </div>
+            <div class="progress" style="height: 8px;" role="progressbar" aria-label="Requests for {{ row.category }}">
               <div class="progress-bar bg-warning" style="width: {{ (row.request_count * 100 / max_category)|round(0) }}%"></div>
             </div>
           </div>

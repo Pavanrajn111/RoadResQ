@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/_macros.html" import empty_state, page_header %}
+{% from "components/_macros.html" import empty_state, page_header, service_icon, vehicle_icon %}
 
 {% block content %}
   {{ page_header("Request Roadside Assistance", "Follow the 5 guided steps below. All prices shown afterward are estimates.") }}
@@ -17,15 +17,15 @@
     {# Step Progress Indicator #}
     <div class="card mb-4">
       <div class="card-body py-3">
-        <div class="progress mb-2" style="height: 8px;" role="progressbar" aria-label="Wizard progress">
+        <div class="progress mb-3" style="height: 8px;" role="progressbar" aria-label="Wizard progress">
           <div id="wizardProgressBar" class="progress-bar bg-warning" style="width: 20%;"></div>
         </div>
-        <div class="d-flex justify-content-between small fw-semibold text-center flex-wrap gap-1">
-          <span class="rr-step-label text-primary" data-step="1">1. Vehicle</span>
-          <span class="rr-step-label text-muted" data-step="2">2. Category</span>
-          <span class="rr-step-label text-muted" data-step="3">3. Location</span>
-          <span class="rr-step-label text-muted" data-step="4">4. Issue &amp; Photo</span>
-          <span class="rr-step-label text-muted" data-step="5">5. Review</span>
+        <div class="rr-stepper">
+          <span class="rr-step-pill rr-step-label is-active text-primary" data-step="1"><span class="rr-step-num">1</span> Vehicle</span>
+          <span class="rr-step-pill rr-step-label text-muted" data-step="2"><span class="rr-step-num">2</span> Category</span>
+          <span class="rr-step-pill rr-step-label text-muted" data-step="3"><span class="rr-step-num">3</span> Location</span>
+          <span class="rr-step-pill rr-step-label text-muted" data-step="4"><span class="rr-step-num">4</span> Issue &amp; Photo</span>
+          <span class="rr-step-pill rr-step-label text-muted" data-step="5"><span class="rr-step-num">5</span> Review</span>
         </div>
       </div>
     </div>
@@ -47,11 +47,20 @@
           <div class="row g-3 mb-4">
             {% for v in vehicles %}
               <div class="col-md-6">
-                <input type="radio" class="btn-check" name="vehicle_id" id="veh{{ v.id }}" value="{{ v.id }}" data-label="{{ v.make }} {{ v.model }} ({{ v.registration_number }})" {% if v.id == pre_v %}checked{% endif %} />
-                <label class="btn btn-outline-primary w-100 text-start p-3" for="veh{{ v.id }}">
-                  <i class="bi {{ 'bi-bicycle' if v.vehicle_type == 'TWO_WHEELER' else 'bi-car-front-fill' }} fs-4 me-2" aria-hidden="true"></i>
-                  <strong>{{ v.make }} {{ v.model }}</strong>
-                  <span class="d-block small text-muted">{{ v.registration_number }}</span>
+                <label class="rr-selectable-card h-100 mb-0" for="veh{{ v.id }}">
+                  <input type="radio" class="visually-hidden" name="vehicle_id" id="veh{{ v.id }}" value="{{ v.id }}" data-label="{{ v.make }} {{ v.model }} ({{ v.registration_number }})" {% if v.id == pre_v %}checked{% endif %} />
+                  <div class="d-flex align-items-center justify-content-between gap-3">
+                    <div class="d-flex align-items-center gap-3">
+                      {{ vehicle_icon(v.vehicle_type) }}
+                      <div>
+                        <strong class="d-block">{{ v.make }} {{ v.model }}</strong>
+                        <span class="d-block small text-muted">
+                          <code>{{ v.registration_number }}</code> · {{ "Two-Wheeler" if v.vehicle_type == "TWO_WHEELER" else "Four-Wheeler" }}
+                        </span>
+                      </div>
+                    </div>
+                    <span class="rr-selected-indicator"><i class="bi bi-check-circle-fill" aria-hidden="true"></i></span>
+                  </div>
                 </label>
               </div>
             {% endfor %}
@@ -66,18 +75,27 @@
       <div class="card wizard-step d-none" data-step="2">
         <div class="card-body p-4">
           <h2 class="h5 fw-bold mb-3">Step 2: Select Breakdown Category</h2>
-          <div class="row g-2 mb-4">
+          <div class="row g-3 mb-4">
             {% for c in categories %}
+              {% set cat_meta = service_category_meta(c.name) %}
               <div class="col-md-6">
-                <input type="radio" class="btn-check" name="category_id" id="cat{{ c.id }}" value="{{ c.id }}" data-label="{{ c.name }}" {% if c.id == pre_c %}checked{% endif %} />
-                <label class="btn btn-outline-primary w-100 text-start p-3" for="cat{{ c.id }}">
-                  <div class="d-flex justify-content-between align-items-center">
-                    <strong>{{ c.name }}</strong>
-                    {% if c.requires_quotation %}
-                      <span class="badge bg-info-subtle text-info-emphasis">Quotation Required</span>
-                    {% endif %}
+                <label class="rr-selectable-card h-100 mb-0" for="cat{{ c.id }}">
+                  <input type="radio" class="visually-hidden" name="category_id" id="cat{{ c.id }}" value="{{ c.id }}" data-label="{{ c.name }}" {% if c.id == pre_c %}checked{% endif %} />
+                  <div class="d-flex align-items-start justify-content-between gap-3">
+                    <div class="d-flex align-items-start gap-3">
+                      {{ service_icon(c.name, 'md') }}
+                      <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                          <strong>{{ c.name }}</strong>
+                          {% if c.requires_quotation %}
+                            <span class="rr-status-chip rr-chip-info py-0 px-2" style="font-size: 0.72rem;">Quotation Required</span>
+                          {% endif %}
+                        </div>
+                        <span class="d-block small text-muted">{{ c.description or cat_meta.short_description }}</span>
+                      </div>
+                    </div>
+                    <span class="rr-selected-indicator"><i class="bi bi-check-circle-fill" aria-hidden="true"></i></span>
                   </div>
-                  <span class="d-block small text-muted">{{ c.description }}</span>
                 </label>
               </div>
             {% endfor %}
@@ -297,6 +315,8 @@
       if (bar) bar.style.width = (n * 20) + "%";
       document.querySelectorAll(".rr-step-label").forEach((lbl) => {
         const s = Number(lbl.dataset.step);
+        lbl.classList.toggle("is-active", s === n);
+        lbl.classList.toggle("is-done", s < n);
         lbl.classList.toggle("text-primary", s <= n);
         lbl.classList.toggle("text-muted", s > n);
       });

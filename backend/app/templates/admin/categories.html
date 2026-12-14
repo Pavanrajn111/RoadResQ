@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/_macros.html" import page_header, status_chip %}
+{% from "components/_macros.html" import page_header, service_icon, status_chip %}
 
 {% block content %}
   {{ page_header("Service Categories", "Configure active categories and quotation requirements.") }}
@@ -36,7 +36,15 @@
         <tbody>
           {% for c in categories %}
             <tr>
-              <td><strong>{{ c.name }}</strong><div class="small text-muted">{{ c.description }}</div></td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  {{ service_icon(c.name, 'sm') }}
+                  <div>
+                    <strong>{{ c.name }}</strong>
+                    <div class="small text-muted">{{ c.description }}</div>
+                  </div>
+                </div>
+              </td>
               <td>{{ "Yes" if c.requires_quotation else "No" }}</td>
               <td>{{ status_chip("AVAILABLE" if c.is_active else "OFFLINE") }}</td>
               <td>

@@ -30,7 +30,7 @@
     <div class="row g-3">
       {% for p in providers %}
         <div class="col-12">
-          <div class="card">
+          <div class="card {% if p.verification_status == 'PENDING_VERIFICATION' %}rr-card-accent-amber{% endif %}">
             <div class="card-body p-4">
               <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                 <div>

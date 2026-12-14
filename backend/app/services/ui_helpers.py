@@ -124,3 +124,64 @@ def format_paise_range(min_paise: int | None, max_paise: int | None) -> str:
     if min_paise is None or max_paise is None:
         return "Estimate unavailable"
     return f"Estimate {format_paise(min_paise)}–{format_paise(max_paise)}"
+
+
+_CATEGORY_ICON_RULES: list[tuple[tuple[str, ...], dict[str, str]]] = [
+    (
+        ("puncture", "tyre", "tire", "flat"),
+        {
+            "icon": "bi-disc-fill",
+            "short_description": "Tyre puncture & spare wheel help",
+        },
+    ),
+    (
+        ("battery", "jump", "charge"),
+        {
+            "icon": "bi-battery-charging",
+            "short_description": "Jump-start & battery check",
+        },
+    ),
+    (
+        ("mechanic", "repair", "engine", "breakdown"),
+        {
+            "icon": "bi-tools",
+            "short_description": "On-spot mechanical inspection",
+        },
+    ),
+    (
+        ("tow", "recovery", "flatbed"),
+        {
+            "icon": "bi-truck",
+            "short_description": "Vehicle towing to nearest garage",
+        },
+    ),
+    (
+        ("fuel", "petrol", "diesel", "gas"),
+        {
+            "icon": "bi-fuel-pump-fill",
+            "short_description": "Emergency fuel delivery",
+        },
+    ),
+]
+
+
+def get_service_category_meta(category_name: str | None) -> dict[str, str]:
+    """Return Bootstrap icon class and short description for a service category."""
+    normalized = (category_name or "").strip().lower()
+    for keywords, meta in _CATEGORY_ICON_RULES:
+        if any(kw in normalized for kw in keywords):
+            return dict(meta)
+    return {
+        "icon": "bi-gear-wide-connected",
+        "short_description": "Roadside assistance service",
+    }
+
+
+def get_vehicle_type_icon(vehicle_type: str | None) -> str:
+    """Return distinct Bootstrap icon class for two-wheeler vs four-wheeler."""
+    vtype = (vehicle_type or "").strip().upper()
+    if vtype == "TWO_WHEELER":
+        return "bi-scooter"
+    if vtype == "FOUR_WHEELER":
+        return "bi-car-front-fill"
+    return "bi-car-front"

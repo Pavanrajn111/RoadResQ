@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/network/api_exception.dart';
+import '../../core/theme/app_theme.dart';
 import '../../models/auth_models.dart';
 import '../../providers/app_providers.dart';
+import '../../widgets/shared_states.dart';
 import '../../widgets/status_badge.dart';
 
 class ProviderHomeScreen extends ConsumerStatefulWidget {
@@ -119,17 +121,12 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen>
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Padding(
+              padding: EdgeInsets.all(16),
+              child: Column(children: [SkeletonCard(), SkeletonCard()]),
+            )
           : _error != null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_error!),
-                      TextButton(onPressed: _load, child: const Text('Retry')),
-                    ],
-                  ),
-                )
+              ? ErrorRetryView(message: _error!, onRetry: _load)
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(

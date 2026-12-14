@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/_macros.html" import empty_state, page_header %}
+{% from "components/_macros.html" import empty_state, page_header, vehicle_icon %}
 
 {% block content %}
   {{ page_header("My Vehicles", "Manage your two-wheelers and four-wheelers for faster breakdown reporting.") }}
@@ -42,17 +42,15 @@
         <div class="row g-3">
           {% for v in vehicles %}
             <div class="col-12">
-              <div class="card">
+              <div class="card rr-card-interactive {% if loop.first %}rr-card-accent-amber{% endif %}">
                 <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
                   <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-3 p-3 rr-chip-info border-0" aria-hidden="true">
-                      <i class="bi {{ 'bi-bicycle' if v.vehicle_type == 'TWO_WHEELER' else 'bi-car-front-fill' }} fs-4"></i>
-                    </div>
+                    {{ vehicle_icon(v.vehicle_type) }}
                     <div>
                       <h3 class="h6 fw-bold mb-1">
                         {{ v.make }} {{ v.model }}
                         {% if loop.first %}
-                          <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">Default</span>
+                          <span class="badge bg-warning text-dark ms-1">Default</span>
                         {% endif %}
                       </h3>
                       <div class="small text-muted">

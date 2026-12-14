@@ -7,8 +7,11 @@ import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/network/api_exception.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/ui/service_category_meta.dart';
 import '../../models/domain_models.dart';
 import '../../providers/app_providers.dart';
+import '../../widgets/service_category_icon.dart';
 import '../../widgets/shared_states.dart';
 
 class BreakdownWizardScreen extends ConsumerStatefulWidget {
@@ -354,24 +357,33 @@ class _BreakdownWizardScreenState extends ConsumerState<BreakdownWizardScreen> {
         Text('Which vehicle needs assistance?', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 12),
         for (final v in _vehicles)
-          Card(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(
-                color: v.id == _selectedVehicleId ? Theme.of(context).colorScheme.secondary : Colors.transparent,
-                width: 2,
-              ),
-            ),
-            child: ListTile(
-              leading: Icon(
-                v.vehicleType == 'TWO_WHEELER' ? Icons.two_wheeler : Icons.directions_car,
-                size: 30,
-              ),
-              title: Text('${v.make} ${v.model}', style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('${v.registrationNumber} • ${v.vehicleType.replaceAll('_', ' ')}'),
-              trailing: v.id == _selectedVehicleId ? const Icon(Icons.check_circle) : null,
-              onTap: () => setState(() => _selectedVehicleId = v.id),
-            ),
+          Builder(
+            builder: (context) {
+              final selected = v.id == _selectedVehicleId;
+              return Card(
+                color: selected ? RoadResQColors.amber.withValues(alpha: 0.12) : null,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(
+                    color: selected ? RoadResQColors.amber : Theme.of(context).dividerColor.withValues(alpha: 0.35),
+                    width: selected ? 2 : 1,
+                  ),
+                ),
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: selected ? RoadResQColors.amber : Theme.of(context).colorScheme.surfaceContainerHighest,
+                    foregroundColor: selected ? RoadResQColors.navy : Theme.of(context).colorScheme.onSurface,
+                    child: Icon(ServiceCategoryMeta.vehicleIcon(v.vehicleType)),
+                  ),
+                  title: Text('${v.make} ${v.model}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('${v.registrationNumber} • ${v.vehicleType.replaceAll('_', ' ')}'),
+                  trailing: selected
+                      ? const Icon(Icons.check_circle, color: RoadResQColors.amber)
+                      : null,
+                  onTap: () => setState(() => _selectedVehicleId = v.id),
+                ),
+              );
+            },
           ),
       ],
     );
@@ -384,24 +396,32 @@ class _BreakdownWizardScreenState extends ConsumerState<BreakdownWizardScreen> {
         Text('Select a service category', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 12),
         for (final c in _categories)
-          Card(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(
-                color: c.id == _selectedCategoryId ? Theme.of(context).colorScheme.secondary : Colors.transparent,
-                width: 2,
-              ),
-            ),
-            child: ListTile(
-              leading: const Icon(Icons.build_circle_outlined, size: 28),
-              title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(
-                '${c.description}\n${c.requiresQuotation ? 'Quotation required before work' : 'Indicative estimate shown by provider'}',
-              ),
-              isThreeLine: true,
-              trailing: c.id == _selectedCategoryId ? const Icon(Icons.check_circle) : null,
-              onTap: () => setState(() => _selectedCategoryId = c.id),
-            ),
+          Builder(
+            builder: (context) {
+              final selected = c.id == _selectedCategoryId;
+              return Card(
+                color: selected ? RoadResQColors.amber.withValues(alpha: 0.12) : null,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(
+                    color: selected ? RoadResQColors.amber : Theme.of(context).dividerColor.withValues(alpha: 0.35),
+                    width: selected ? 2 : 1,
+                  ),
+                ),
+                child: ListTile(
+                  leading: ServiceCategoryIcon(categoryName: c.name, size: 44),
+                  title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(
+                    '${c.description.isNotEmpty ? c.description : ServiceCategoryMeta.of(c.name).shortDescription}\n${c.requiresQuotation ? 'Quotation required before work' : 'Indicative estimate shown by provider'}',
+                  ),
+                  isThreeLine: true,
+                  trailing: selected
+                      ? const Icon(Icons.check_circle, color: RoadResQColors.amber)
+                      : null,
+                  onTap: () => setState(() => _selectedCategoryId = c.id),
+                ),
+              );
+            },
           ),
       ],
     );

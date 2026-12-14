@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/_macros.html" import empty_state, page_header %}
+{% from "components/_macros.html" import empty_state, page_header, service_icon %}
 
 {% block content %}
   {{ page_header("Services & PIN Coverage", "Configure offered categories, indicative estimates, and 6-digit PIN areas.") }}
@@ -34,12 +34,15 @@
           </form>
 
           {% if services %}
-            <ul class="list-group list-group-flush">
+            <div class="d-grid gap-2">
               {% for s in services %}
-                <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
-                  <div>
-                    <strong>{{ s.category.name }}</strong>
-                    <div class="small text-muted">{{ format_paise_range(s.indicative_min_price, s.indicative_max_price) }}</div>
+                <div class="p-3 rounded-3 border d-flex flex-wrap justify-content-between align-items-center gap-2">
+                  <div class="d-flex align-items-center gap-3">
+                    {{ service_icon(s.category.name, 'md') }}
+                    <div>
+                      <strong class="d-block">{{ s.category.name }}</strong>
+                      <div class="small text-muted">{{ format_paise_range(s.indicative_min_price, s.indicative_max_price) }}</div>
+                    </div>
                   </div>
                   <form method="post" action="{{ url_for('web.provider_services') }}" data-confirm="Remove {{ s.category.name }} from your offered services?">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
@@ -47,9 +50,9 @@
                     <input type="hidden" name="service_id" value="{{ s.id }}" />
                     <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
                   </form>
-                </li>
+                </div>
               {% endfor %}
-            </ul>
+            </div>
           {% else %}
             {{ empty_state("No Services Configured", "Add at least one service category above.", "bi-wrench-adjustable") }}
           {% endif %}
@@ -78,19 +81,25 @@
           </form>
 
           {% if areas %}
-            <ul class="list-group list-group-flush">
+            <div class="d-grid gap-2">
               {% for a in areas %}
-                <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
-                  <span><strong>{{ a.pin_code }}</strong> — {{ a.locality }}</span>
+                <div class="p-3 rounded-3 border d-flex flex-wrap justify-content-between align-items-center gap-2">
+                  <div class="d-flex align-items-center gap-3">
+                    <span class="rr-vehicle-icon" aria-hidden="true"><i class="bi bi-geo-alt-fill"></i></span>
+                    <div>
+                      <strong class="d-block"><code>{{ a.pin_code }}</code></strong>
+                      <span class="small text-muted">{{ a.locality }}</span>
+                    </div>
+                  </div>
                   <form method="post" action="{{ url_for('web.provider_services') }}" data-confirm="Remove PIN {{ a.pin_code }} ({{ a.locality }})?">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                     <input type="hidden" name="action" value="remove_area" />
                     <input type="hidden" name="area_id" value="{{ a.id }}" />
                     <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
                   </form>
-                </li>
+                </div>
               {% endfor %}
-            </ul>
+            </div>
           {% else %}
             {{ empty_state("No PIN Areas Configured", "Add the 6-digit PIN codes your workshop covers.", "bi-geo-alt") }}
           {% endif %}

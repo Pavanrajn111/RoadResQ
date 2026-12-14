@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/_macros.html" import page_header, status_chip %}
+{% from "components/_macros.html" import empty_state, page_header, status_chip %}
 
 {% block content %}
   {{ page_header("Complaint Handling", "Review customer and provider complaints linked to service requests.") }}
@@ -34,6 +34,6 @@
       </div>
     </div>
   {% else %}
-    <div class="alert alert-info">No complaints have been submitted.</div>
+    {{ empty_state("No Complaints Submitted", "There are currently no customer or provider complaints to review.", "bi-chat-square-text") }}
   {% endfor %}
 {% endblock %}
