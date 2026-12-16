@@ -1,4 +1,4 @@
-const CACHE_NAME = 'roadresq-static-v1';
+const CACHE_NAME = 'roadresq-static-v2';
 const STATIC_ASSETS = [
   '/offline',
   '/static/css/theme.css',
@@ -39,7 +39,13 @@ self.addEventListener('fetch', (event) => {
 
   if (url.pathname.startsWith('/static/')) {
     event.respondWith(
-      caches.match(req).then((cached) => cached || fetch(req))
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          return res;
+        })
+        .catch(() => caches.match(req))
     );
   }
 });

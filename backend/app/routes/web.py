@@ -123,7 +123,35 @@ def index():
         .order_by(ServiceCategory.id.asc())
         .all()
     )
-    return render_template("public/landing.html", page_title="RoadResQ — Roadside Assistance", categories=categories)
+    price_rows = (
+        db.session.query(
+            ProviderService.category_id,
+            func.min(ProviderService.indicative_min_price),
+            func.max(ProviderService.indicative_max_price),
+            func.count(ProviderService.id),
+        )
+        .join(ProviderProfile, ProviderService.provider_id == ProviderProfile.id)
+        .filter(
+            ProviderService.is_active.is_(True),
+            ProviderProfile.verification_status == "APPROVED",
+        )
+        .group_by(ProviderService.category_id)
+        .all()
+    )
+    category_price_ranges = {
+        cat_id: {
+            "min_paise": min_p,
+            "max_paise": max_p,
+            "provider_count": count_p,
+        }
+        for cat_id, min_p, max_p, count_p in price_rows
+    }
+    return render_template(
+        "public/landing.html",
+        page_title="RoadResQ — Roadside Assistance",
+        categories=categories,
+        category_price_ranges=category_price_ranges,
+    )
 
 
 @web_bp.get("/providers/info")

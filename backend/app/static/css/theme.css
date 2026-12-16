@@ -742,3 +742,320 @@ h1, h2, h3, h4, h5, h6,
     box-shadow: none !important;
   }
 }
+
+/* ==========================================================================
+   Landing Page Redesign & Animations
+   ========================================================================== */
+
+.rr-safety-strip {
+  background: linear-gradient(90deg, #FF9F1C 0%, #FFB347 100%);
+  color: #0B1F3A;
+  letter-spacing: 0.01em;
+}
+
+.rr-landing-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--rr-radius-lg);
+  background: radial-gradient(circle at 85% 18%, rgba(255, 159, 28, 0.14) 0%, transparent 45%),
+    linear-gradient(135deg, #08172C 0%, #0B1F3A 55%, #132C4E 100%);
+  color: #FFFFFF;
+}
+
+.rr-hero-grid-bg {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: radial-gradient(ellipse at center, black 40%, transparent 85%);
+  animation: rrGridDrift 24s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes rrGridDrift {
+  0% { background-position: 0 0; }
+  100% { background-position: 42px 42px; }
+}
+
+.rr-hero-title {
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+}
+
+.rr-scene-van {
+  animation: rrVanIdle 3.2s ease-in-out infinite;
+}
+
+@keyframes rrVanIdle {
+  0%, 100% { transform: translate(215px, 22px); }
+  50% { transform: translate(215px, 19px); }
+}
+
+.rr-hazard-blink {
+  animation: rrHazardBlink 1.3s ease-in-out infinite;
+}
+
+@keyframes rrHazardBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+.rr-hero-selector-card {
+  border-radius: var(--rr-radius-lg);
+  background-color: var(--rr-surface);
+  color: var(--rr-text);
+  animation: rrHeroCardIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rr-reveal-stagger > * {
+  animation: rrFadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.rr-reveal-stagger > *:nth-child(1) { animation-delay: 0.04s; }
+.rr-reveal-stagger > *:nth-child(2) { animation-delay: 0.1s; }
+.rr-reveal-stagger > *:nth-child(3) { animation-delay: 0.16s; }
+.rr-reveal-stagger > *:nth-child(4) { animation-delay: 0.22s; }
+.rr-reveal-stagger > *:nth-child(5) { animation-delay: 0.28s; }
+
+@keyframes rrFadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes rrHeroCardIn {
+  from { opacity: 0; transform: translateY(20px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.rr-compact-pick {
+  padding: 0.65rem 0.8rem !important;
+  border-radius: var(--rr-radius-sm) !important;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.rr-compact-pick:hover {
+  transform: translateY(-3px);
+  border-color: var(--rr-amber);
+  box-shadow: 0 8px 18px rgba(255, 159, 28, 0.18);
+}
+
+.rr-selectable-card .rr-pick-check {
+  color: var(--rr-muted);
+  font-size: 1.05rem;
+  flex-shrink: 0;
+  transition: color 0.18s ease, transform 0.18s ease;
+}
+
+.rr-selectable-card.is-selected .rr-pick-check,
+.rr-selectable-card:has(input:checked) .rr-pick-check {
+  color: var(--rr-amber);
+  transform: scale(1.1);
+}
+
+.rr-compact-pick:hover i.text-warning {
+  transform: scale(1.12);
+  transition: transform 0.18s ease;
+}
+
+.rr-card-interactive {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.rr-card-interactive:hover {
+  transform: translateY(-4px);
+  border-color: var(--rr-amber);
+  box-shadow: var(--rr-shadow-md);
+}
+
+#landingFaq .accordion-item {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+#landingFaq .accordion-item:hover {
+  border-color: var(--rr-amber);
+  box-shadow: var(--rr-shadow-sm);
+}
+
+.rr-service-preview {
+  background-color: var(--rr-surface-subtle);
+  border: 1px solid var(--rr-border);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.rr-service-preview.is-updating {
+  opacity: 0.65;
+  transform: translateY(2px);
+}
+
+/* Road-Style Journey Tracker */
+.rr-road-canvas {
+  position: relative;
+  height: 110px;
+  margin-bottom: 1rem;
+}
+
+.rr-road-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.rr-road-centerline {
+  animation: rrDashFlow 18s linear infinite;
+}
+
+@keyframes rrDashFlow {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -260; }
+}
+
+.rr-road-van-marker {
+  position: absolute;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: var(--rr-navy);
+  color: var(--rr-amber);
+  border: 3px solid var(--rr-amber);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  box-shadow: var(--rr-shadow-md);
+  transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1), top 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 2;
+}
+
+.rr-journey-step-btn {
+  background-color: var(--rr-surface-subtle);
+  border: 1.5px solid var(--rr-border);
+  color: var(--rr-text);
+  transition: transform var(--rr-transition), border-color var(--rr-transition), box-shadow var(--rr-transition), background-color var(--rr-transition);
+}
+
+.rr-journey-step-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--rr-amber);
+}
+
+.rr-journey-step-btn.is-active {
+  background-color: var(--rr-surface);
+  border-color: var(--rr-amber);
+  box-shadow: var(--rr-shadow-amber);
+}
+
+.rr-step-badge {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background-color: var(--rr-navy);
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rr-journey-step-btn.is-active .rr-step-badge {
+  background-color: var(--rr-amber);
+  color: var(--rr-navy);
+}
+
+/* Split Pricing Panel */
+.rr-pricing-item {
+  background-color: var(--rr-surface);
+  border: 1.5px solid var(--rr-border);
+  border-left: 4px solid transparent;
+  color: var(--rr-text);
+  transition: transform var(--rr-transition), border-color var(--rr-transition), box-shadow var(--rr-transition);
+}
+
+.rr-pricing-item:hover {
+  transform: translateX(3px);
+  border-color: var(--rr-border-strong);
+}
+
+.rr-pricing-item.is-active {
+  border-color: var(--rr-amber);
+  border-left-color: var(--rr-amber);
+  box-shadow: var(--rr-shadow-sm);
+  background-color: var(--rr-amber-soft);
+}
+
+.rr-pricing-detail-card {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.rr-pricing-detail-card.is-updating {
+  opacity: 0.7;
+  transform: translateY(3px);
+}
+
+/* Role Pill Switch */
+.rr-pill-switch {
+  background-color: var(--rr-surface-subtle);
+  border: 1px solid var(--rr-border);
+}
+
+.rr-pill-switch .js-role-tab {
+  color: var(--rr-muted);
+  border: 0;
+  transition: background-color var(--rr-transition), color var(--rr-transition);
+}
+
+.rr-pill-switch .js-role-tab.is-active {
+  background-color: var(--rr-amber);
+  color: var(--rr-navy);
+}
+
+/* Scope Contrast & Bottom CTA */
+.rr-scope-do {
+  background-color: var(--rr-navy);
+  color: #FFFFFF;
+}
+
+.rr-scope-dont {
+  background-color: var(--rr-surface);
+  color: var(--rr-text);
+}
+
+.rr-bottom-cta {
+  background: linear-gradient(135deg, #0B1F3A 0%, #14325B 100%);
+}
+
+/* Scroll Reveal */
+.rr-scroll-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rr-scroll-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-hero-grid-bg,
+  .rr-scene-van,
+  .rr-hazard-blink,
+  .rr-hero-selector-card,
+  .rr-reveal-stagger > *,
+  .rr-road-centerline {
+    animation: none !important;
+  }
+  .rr-scroll-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .rr-road-van-marker,
+  .rr-compact-pick,
+  .rr-journey-step-btn,
+  .rr-pricing-item {
+    transition: none !important;
+  }
+}

@@ -30,7 +30,10 @@
       </div>
     </div>
 
-    {% set pre_v = (form_data.get('vehicle_id') or request.args.get('vehicle_id') or vehicles[0].id) | int %}
+    {% set req_vtype = (request.args.get('vehicle_type') or '') | upper %}
+    {% set matching_vehicles = vehicles | selectattr('vehicle_type', 'equalto', req_vtype) | list %}
+    {% set default_vid = matching_vehicles[0].id if matching_vehicles else vehicles[0].id %}
+    {% set pre_v = (form_data.get('vehicle_id') or request.args.get('vehicle_id') or default_vid) | int %}
     {% set pre_c = (form_data.get('category_id') or request.args.get('category_id') or (categories[0].id if categories else 0)) | int %}
     {% set pre_pin = form_data.get('pin_code') or request.args.get('pin_code', '') %}
     {% set pre_loc = form_data.get('locality') or request.args.get('locality', '') %}
@@ -47,7 +50,7 @@
           <div class="row g-3 mb-4">
             {% for v in vehicles %}
               <div class="col-md-6">
-                <label class="rr-selectable-card h-100 mb-0" for="veh{{ v.id }}">
+                <label class="rr-selectable-card {{ 'is-selected' if v.id == pre_v else '' }} h-100 mb-0" for="veh{{ v.id }}">
                   <input type="radio" class="visually-hidden" name="vehicle_id" id="veh{{ v.id }}" value="{{ v.id }}" data-label="{{ v.make }} {{ v.model }} ({{ v.registration_number }})" {% if v.id == pre_v %}checked{% endif %} />
                   <div class="d-flex align-items-center justify-content-between gap-3">
                     <div class="d-flex align-items-center gap-3">
@@ -59,7 +62,7 @@
                         </span>
                       </div>
                     </div>
-                    <span class="rr-selected-indicator"><i class="bi bi-check-circle-fill" aria-hidden="true"></i></span>
+                    <span class="rr-pick-check"><i class="bi {{ 'bi-check-circle-fill' if v.id == pre_v else 'bi-circle' }}" aria-hidden="true"></i></span>
                   </div>
                 </label>
               </div>
@@ -79,7 +82,7 @@
             {% for c in categories %}
               {% set cat_meta = service_category_meta(c.name) %}
               <div class="col-md-6">
-                <label class="rr-selectable-card h-100 mb-0" for="cat{{ c.id }}">
+                <label class="rr-selectable-card {{ 'is-selected' if c.id == pre_c else '' }} h-100 mb-0" for="cat{{ c.id }}">
                   <input type="radio" class="visually-hidden" name="category_id" id="cat{{ c.id }}" value="{{ c.id }}" data-label="{{ c.name }}" {% if c.id == pre_c %}checked{% endif %} />
                   <div class="d-flex align-items-start justify-content-between gap-3">
                     <div class="d-flex align-items-start gap-3">
@@ -94,7 +97,7 @@
                         <span class="d-block small text-muted">{{ c.description or cat_meta.short_description }}</span>
                       </div>
                     </div>
-                    <span class="rr-selected-indicator"><i class="bi bi-check-circle-fill" aria-hidden="true"></i></span>
+                    <span class="rr-pick-check"><i class="bi {{ 'bi-check-circle-fill' if c.id == pre_c else 'bi-circle' }}" aria-hidden="true"></i></span>
                   </div>
                 </label>
               </div>

@@ -2,20 +2,23 @@
 {% from "components/_macros.html" import status_chip, service_icon %}
 
 {% block content %}
-{# Hero Section #}
-<section class="rr-hero mb-4">
-  <div class="p-4 p-lg-5">
-    <div class="row align-items-center g-4">
-      <div class="col-lg-8">
+{# 1. Hero Section + Interactive Vehicle & Problem Selector #}
+<section class="rr-hero rr-landing-hero mb-5" aria-labelledby="heroHeading">
+  <div class="rr-hero-grid-bg" aria-hidden="true"></div>
+  <div class="p-4 p-lg-5 position-relative">
+    <div class="row align-items-center g-4 g-lg-5">
+      <div class="col-lg-6 rr-reveal-stagger">
         <span class="rr-hero-badge mb-3">
           <i class="bi bi-shield-check" aria-hidden="true"></i>
-          Calm in a Crisis • Two-Wheelers &amp; Four-Wheelers
+          Structured Roadside Assistance with Verified Local Providers
         </span>
-        <h1 class="display-6 fw-bold mb-3">Structured Roadside Assistance with Verified Local Providers</h1>
-        <p class="lead opacity-90 mb-4" style="color: rgba(255,255,255,0.88);">
-          Report a vehicle breakdown by PIN code, compare admin-verified nearby garages with clear estimates, and follow every step of your service in one place.
+        <h1 id="heroHeading" class="display-5 fw-bolder mb-3 rr-hero-title">
+          FROM STRANDED<br />TO <span class="text-warning">SORTED.</span>
+        </h1>
+        <p class="lead mb-4" style="color: rgba(255,255,255,0.86);">
+          Roadside assistance when you have a flat tyre, dead battery, or breakdown. Compare admin-verified nearby garages with clear estimates — no membership needed.
         </p>
-        <div class="d-flex flex-wrap gap-3">
+        <div class="d-flex flex-wrap gap-3 mb-4">
           <a href="{{ url_for('web.register') }}" class="btn rr-btn-primary btn-lg d-inline-flex align-items-center gap-2">
             <i class="bi bi-tools" aria-hidden="true"></i>
             <span>Request Assistance</span>
@@ -25,141 +28,506 @@
             <span>Join as Provider</span>
           </a>
         </div>
-      </div>
-      <div class="col-lg-4">
-        <div class="rr-hero-glass p-3 p-lg-4">
-          <h2 class="h6 fw-bold text-warning mb-3"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Why RoadResQ?</h2>
-          <ul class="list-unstyled small mb-0 d-grid gap-2">
-            <li class="d-flex align-items-center gap-2"><i class="bi bi-shield-check text-warning" aria-hidden="true"></i><span>Admin-verified local workshops</span></li>
-            <li class="d-flex align-items-center gap-2"><i class="bi bi-receipt text-warning" aria-hidden="true"></i><span>Clear indicative estimates &amp; quotations</span></li>
-            <li class="d-flex align-items-center gap-2"><i class="bi bi-clock-history text-warning" aria-hidden="true"></i><span>Full timestamped status history</span></li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
 
-{# How It Works #}
-<section class="mb-4" aria-labelledby="howItWorksHeading">
-  <h2 id="howItWorksHeading" class="h4 fw-bold mb-3">How RoadResQ Works</h2>
-  <div class="row g-3">
-    <div class="col-md-4">
-      <div class="card h-100">
-        <div class="card-body">
-          <div class="h4 text-warning mb-2"><i class="bi bi-1-circle-fill" aria-hidden="true"></i></div>
-          <h3 class="h6 fw-bold">Report Your Breakdown</h3>
-          <p class="small text-muted mb-0">Select your saved vehicle, service type, 6-digit PIN code, landmark, and optional photo.</p>
+        {# Illustrated Breakdown + Rescue Van Scene #}
+        <div class="rr-hero-scene mt-2" aria-hidden="true">
+          <svg viewBox="0 0 460 110" class="w-100" style="max-width: 440px; height: auto;">
+            <!-- Road base -->
+            <line x1="10" y1="92" x2="450" y2="92" stroke="rgba(255,255,255,0.22)" stroke-width="3" stroke-linecap="round" />
+            <line x1="25" y1="92" x2="435" y2="92" stroke="rgba(255,159,28,0.45)" stroke-width="1.5" stroke-dasharray="10 10" />
+            <!-- Stranded Sedan (left) -->
+            <g class="rr-scene-car" transform="translate(24, 34)">
+              <rect x="8" y="24" width="118" height="24" rx="7" fill="#DCE4EE" />
+              <path d="M26 24 L42 6 H88 L106 24 Z" fill="#B8C7D9" />
+              <rect x="45" y="10" width="18" height="11" rx="2" fill="#0B1F3A" opacity="0.7" />
+              <rect x="68" y="10" width="20" height="11" rx="2" fill="#0B1F3A" opacity="0.7" />
+              <!-- Popped hood -->
+              <path d="M104 24 L126 11" stroke="#DCE4EE" stroke-width="4" stroke-linecap="round" />
+              <!-- Hazard glow -->
+              <circle cx="14" cy="30" r="3" fill="#FF9F1C" class="rr-hazard-blink" />
+              <circle cx="120" cy="30" r="3" fill="#FF9F1C" class="rr-hazard-blink" />
+              <!-- Wheels -->
+              <circle cx="34" cy="49" r="10" fill="#142030" stroke="#94A3B8" stroke-width="3" />
+              <circle cx="100" cy="49" r="10" fill="#142030" stroke="#94A3B8" stroke-width="3" />
+            </g>
+            <!-- Rescue Van (right) -->
+            <g class="rr-scene-van" transform="translate(215, 22)">
+              <rect x="6" y="14" width="112" height="46" rx="8" fill="#FF9F1C" />
+              <path d="M118 24 H146 L160 40 V60 H118 Z" fill="#FFB347" />
+              <path d="M123 28 H142 L152 40 H123 Z" fill="#0B1F3A" opacity="0.82" />
+              <!-- Lightbar -->
+              <rect x="118" y="8" width="18" height="6" rx="3" fill="#FFE08A" class="rr-hazard-blink" />
+              <!-- Emblem on van -->
+              <circle cx="62" cy="37" r="13" fill="#0B1F3A" />
+              <path d="M57 37 L61 41 L68 33" stroke="#FF9F1C" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+              <!-- Wheels -->
+              <circle cx="38" cy="61" r="11" fill="#142030" stroke="#CBD5E1" stroke-width="3" />
+              <circle cx="136" cy="61" r="11" fill="#142030" stroke="#CBD5E1" stroke-width="3" />
+            </g>
+            <!-- Safety Cone -->
+            <g transform="translate(396, 63)">
+              <polygon points="10,0 18,26 2,26" fill="#FF9F1C" />
+              <rect x="0" y="25" width="20" height="4" rx="1.5" fill="#E68A0A" />
+              <line x1="6" y1="13" x2="14" y2="13" stroke="#FFFFFF" stroke-width="2.5" />
+            </g>
+          </svg>
         </div>
       </div>
-    </div>
-    <div class="col-md-4">
-      <div class="card h-100">
-        <div class="card-body">
-          <div class="h4 text-warning mb-2"><i class="bi bi-2-circle-fill" aria-hidden="true"></i></div>
-          <h3 class="h6 fw-bold">Compare &amp; Select a Provider</h3>
-          <p class="small text-muted mb-0">View verified, available providers covering your PIN code with transparent price estimates.</p>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-4">
-      <div class="card h-100">
-        <div class="card-body">
-          <div class="h4 text-warning mb-2"><i class="bi bi-3-circle-fill" aria-hidden="true"></i></div>
-          <h3 class="h6 fw-bold">Track Progress &amp; Review</h3>
-          <p class="small text-muted mb-0">Approve quotations if required, follow status updates, and rate the completed service.</p>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
 
-{# Dynamic Service Categories #}
-<section class="mb-4" aria-labelledby="categoriesHeading">
-  <h2 id="categoriesHeading" class="h4 fw-bold mb-3">Supported Service Categories</h2>
-  {% if categories %}
-    <div class="row g-3">
-      {% for cat in categories %}
-        {% set cat_meta = service_category_meta(cat.name) %}
-        <div class="col-sm-6 col-lg-4">
-          <div class="card rr-card-interactive h-100">
-            <div class="card-body d-flex align-items-start gap-3">
-              {{ service_icon(cat.name, 'md') }}
-              <div class="flex-grow-1 min-w-0">
-                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-1">
-                  <h3 class="h6 fw-bold mb-0">{{ cat.name }}</h3>
-                  {% if cat.requires_quotation %}
-                    <span class="rr-status-chip rr-chip-info py-1 px-2" style="font-size: 0.72rem;">Quotation Required</span>
-                  {% else %}
-                    <span class="rr-status-chip rr-chip-neutral py-1 px-2" style="font-size: 0.72rem;">Estimate Only</span>
-                  {% endif %}
+      {# Interactive Quick Selector Card #}
+      <div class="col-lg-6">
+        <div class="card rr-hero-selector-card border-0 shadow-lg" id="heroSelectorCard">
+          <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h2 class="h5 fw-bold mb-0">Need Help? Select Vehicle &amp; Problem</h2>
+              <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill px-2 py-1 small">Live Preview</span>
+            </div>
+
+            {# Vehicle Picker (TWO_WHEELER / FOUR_WHEELER) #}
+            <div class="mb-3">
+              <span class="form-label small fw-semibold text-muted d-block mb-2">Vehicle Picker</span>
+              <div class="row g-2">
+                <div class="col-6">
+                  <label class="rr-selectable-card rr-compact-pick mb-0 h-100" for="heroVehTwo">
+                    <input type="radio" class="visually-hidden js-hero-vehicle" name="hero_vehicle" id="heroVehTwo" value="TWO_WHEELER" data-label="Two-Wheeler" />
+                    <div class="d-flex align-items-center justify-content-between gap-2">
+                      <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-scooter fs-5 text-warning" aria-hidden="true"></i>
+                        <span class="fw-semibold small">Two-Wheeler</span>
+                      </div>
+                      <span class="rr-pick-check"><i class="bi bi-circle" aria-hidden="true"></i></span>
+                    </div>
+                  </label>
                 </div>
-                <p class="small text-muted mb-0">{{ cat.description or cat_meta.short_description }}</p>
+                <div class="col-6">
+                  <label class="rr-selectable-card rr-compact-pick is-selected mb-0 h-100" for="heroVehFour">
+                    <input type="radio" class="visually-hidden js-hero-vehicle" name="hero_vehicle" id="heroVehFour" value="FOUR_WHEELER" data-label="Four-Wheeler" checked />
+                    <div class="d-flex align-items-center justify-content-between gap-2">
+                      <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-car-front-fill fs-5 text-warning" aria-hidden="true"></i>
+                        <span class="fw-semibold small">Four-Wheeler</span>
+                      </div>
+                      <span class="rr-pick-check"><i class="bi bi-check-circle-fill" aria-hidden="true"></i></span>
+                    </div>
+                  </label>
+                </div>
               </div>
+            </div>
+
+            {# Problem Selection (Dynamic ServiceCategory records) #}
+            <div class="mb-3">
+              <span class="form-label small fw-semibold text-muted d-block mb-2">Problem Selection</span>
+              {% if categories %}
+                <div class="row g-2" id="heroCategoryGrid">
+                  {% for cat in categories %}
+                    {% set cat_meta = service_category_meta(cat.name) %}
+                    {% set pr = category_price_ranges.get(cat.id) %}
+                    {% set price_label = ("Estimate " ~ (pr.min_paise | paise) ~ "–" ~ (pr.max_paise | paise)) if pr else "Estimate shown after PIN match" %}
+                    <div class="col-6 col-sm-4">
+                      <label class="rr-selectable-card rr-compact-pick {{ 'is-selected' if loop.first else '' }} mb-0 h-100" for="heroCat{{ cat.id }}">
+                        <input
+                          type="radio"
+                          class="visually-hidden js-hero-category"
+                          name="hero_category"
+                          id="heroCat{{ cat.id }}"
+                          value="{{ cat.id }}"
+                          data-cat-id="{{ cat.id }}"
+                          data-cat-name="{{ cat.name }}"
+                          data-cat-desc="{{ cat.description or cat_meta.short_description }}"
+                          data-requires-quotation="{{ 'true' if cat.requires_quotation else 'false' }}"
+                          data-price-label="{{ price_label }}"
+                          data-provider-count="{{ pr.provider_count if pr else 0 }}"
+                          {% if loop.first %}checked{% endif %}
+                        />
+                        <div class="d-flex flex-column gap-1">
+                          <div class="d-flex justify-content-between align-items-center">
+                            <i class="bi {{ cat_meta.icon }} text-warning fs-5" aria-hidden="true"></i>
+                            <span class="rr-pick-check"><i class="bi {{ 'bi-check-circle-fill' if loop.first else 'bi-circle' }}" aria-hidden="true"></i></span>
+                          </div>
+                          <span class="fw-semibold small text-truncate">{{ cat.name }}</span>
+                        </div>
+                      </label>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <div class="alert alert-light border small mb-0">Service categories are configured by the administrator.</div>
+              {% endif %}
+            </div>
+
+            {# Live Service Preview Box #}
+            {% set first_cat = categories[0] if categories else none %}
+            {% if first_cat %}
+              {% set first_meta = service_category_meta(first_cat.name) %}
+              {% set first_pr = category_price_ranges.get(first_cat.id) %}
+              <div class="rr-service-preview p-3 rounded-3 mb-3" id="heroServicePreview" aria-live="polite">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                  <div class="small fw-bold text-uppercase tracking-wide" id="previewTitle">
+                    SERVICE PREVIEW: {{ first_cat.name }}
+                  </div>
+                  <span class="badge rounded-pill {{ 'bg-info-subtle text-info-emphasis' if first_cat.requires_quotation else 'bg-warning-subtle text-warning-emphasis' }}" id="previewQuoteBadge">
+                    {{ 'Quotation Required' if first_cat.requires_quotation else 'Estimate Only' }}
+                  </span>
+                </div>
+                <ul class="list-unstyled small mb-0 d-grid gap-1 text-muted">
+                  <li>
+                    <i class="bi bi-geo-alt-fill text-warning me-1" aria-hidden="true"></i>
+                    <strong>Matching:</strong> <span id="previewVehicleLabel">Four-Wheeler</span> • 6-digit PIN code match
+                  </li>
+                  <li>
+                    <i class="bi bi-currency-rupee text-warning me-1" aria-hidden="true"></i>
+                    <strong>Pricing:</strong>
+                    <span id="previewPriceLabel">
+                      {% if first_pr %}
+                        Estimate {{ first_pr.min_paise | paise }}–{{ first_pr.max_paise | paise }}
+                      {% else %}
+                        Estimate shown after PIN match
+                      {% endif %}
+                    </span>
+                  </li>
+                  <li>
+                    <i class="bi bi-wrench-adjustable text-warning me-1" aria-hidden="true"></i>
+                    <strong>Includes:</strong> <span id="previewDescLabel">{{ first_cat.description or first_meta.short_description }}</span>
+                  </li>
+                </ul>
+              </div>
+              <a
+                href="{{ url_for('web.register') }}?category_id={{ first_cat.id }}&vehicle_type=FOUR_WHEELER"
+                id="heroProceedBtn"
+                class="btn rr-btn-primary w-100 fw-semibold d-flex align-items-center justify-content-center gap-2"
+              >
+                <span id="heroProceedText">Proceed with {{ first_cat.name }} Request</span>
+                <i class="bi bi-arrow-right" aria-hidden="true"></i>
+              </a>
+            {% else %}
+              <a href="{{ url_for('web.register') }}" class="btn rr-btn-primary w-100 fw-semibold">
+                Request Assistance Now
+              </a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# 2. Road-Style Journey Tracker (5-Step REQUEST_STATUSES Lifecycle) #}
+<section id="journey-tracker" class="mb-5 rr-scroll-reveal" aria-labelledby="journeyHeading">
+  <div class="text-center mb-4">
+    <h2 id="journeyHeading" class="h4 fw-bold text-uppercase mb-1">Road-Style Journey Tracker</h2>
+    <p class="text-muted small mb-0">Follow every timestamped step of your breakdown request — click any stop to inspect what happens.</p>
+  </div>
+
+  <div class="rr-road-tracker card border-0 shadow-sm p-3 p-lg-4">
+    {# Winding Road SVG + Moving Van Indicator #}
+    <div class="rr-road-canvas d-none d-md-block" aria-hidden="true">
+      <svg viewBox="0 0 1000 120" preserveAspectRatio="none" class="rr-road-svg">
+        <path
+          d="M 40 60 C 140 60, 160 95, 270 95 C 380 95, 400 45, 500 45 C 600 45, 620 85, 730 85 C 840 85, 860 55, 960 55"
+          fill="none"
+          stroke="#FF9F1C"
+          stroke-width="18"
+          stroke-linecap="round"
+          class="rr-road-asphalt"
+        />
+        <path
+          d="M 40 60 C 140 60, 160 95, 270 95 C 380 95, 400 45, 500 45 C 600 45, 620 85, 730 85 C 840 85, 860 55, 960 55"
+          fill="none"
+          stroke="#FFFFFF"
+          stroke-width="2.5"
+          stroke-dasharray="14 12"
+          stroke-linecap="round"
+          class="rr-road-centerline"
+        />
+      </svg>
+      <div class="rr-road-van-marker" id="roadVanMarker" style="left: 10%;">
+        <i class="bi bi-truck" aria-hidden="true"></i>
+      </div>
+    </div>
+
+    {% set journey_steps = [
+      ("PENDING", "1", "Pending", "bi-clipboard-check", "Request Registered", "Your request is live. Select an eligible verified provider in your 6-digit PIN code."),
+      ("ACCEPTED", "2", "Accepted", "bi-person-check-fill", "Provider Assigned", "Provider accepts within the 10-minute response window and locks your slot."),
+      ("ON_THE_WAY", "3", "On the Way", "bi-truck", "En Route", "Provider dispatches assistance and updates status as they head to your landmark."),
+      ("WORK_STARTED", "4", "Work Started", "bi-tools", "Repair In Progress", "Quotation approved (when required) and on-spot roadside work is underway."),
+      ("COMPLETED", "5", "Completed", "bi-patch-check-fill", "Sorted & Safely Done", "Service completed, settled offline, and ready for your verified review.")
+    ] %}
+
+    <div class="row g-3 rr-journey-nodes" role="tablist" aria-label="Breakdown request lifecycle steps">
+      {% for status_code, num, short_title, icon_cls, card_title, card_desc in journey_steps %}
+        <div class="col-12 col-md">
+          <button
+            type="button"
+            class="rr-journey-step-btn w-100 text-start p-3 rounded-3 {{ 'is-active' if loop.first else '' }}"
+            data-step-index="{{ loop.index0 }}"
+            data-status="{{ status_code }}"
+            role="tab"
+            aria-selected="{{ 'true' if loop.first else 'false' }}"
+          >
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <span class="rr-step-badge">{{ num }}</span>
+              <i class="bi {{ icon_cls }} fs-5 text-warning" aria-hidden="true"></i>
+            </div>
+            <div class="fw-bold small mb-1">{{ short_title }}</div>
+            <div class="fw-semibold text-primary small mb-1">{{ card_title }}</div>
+            <p class="small text-muted mb-0">{{ card_desc }}</p>
+          </button>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{# 3. Our Services & Indicative Pricing (Synced with Hero) #}
+<section id="services-pricing" class="mb-5 rr-scroll-reveal" aria-labelledby="categoriesHeading">
+  <div class="text-center mb-4">
+    <h2 id="categoriesHeading" class="h4 fw-bold mb-1">Our Services &amp; Indicative Pricing</h2>
+    <p class="text-muted small mb-0">Picked in the hero? It's highlighted here automatically.</p>
+  </div>
+
+  {% if categories %}
+    <div class="row g-4 align-items-stretch">
+      <div class="col-lg-6">
+        <div class="d-grid gap-2" id="pricingServiceList">
+          {% for cat in categories %}
+            {% set cat_meta = service_category_meta(cat.name) %}
+            {% set pr = category_price_ranges.get(cat.id) %}
+            {% set price_label = ("Estimate " ~ (pr.min_paise | paise) ~ "–" ~ (pr.max_paise | paise)) if pr else "Estimate after PIN match" %}
+            <button
+              type="button"
+              class="rr-pricing-item btn text-start p-3 rounded-3 d-flex align-items-center justify-content-between gap-2 {{ 'is-active' if loop.first else '' }}"
+              data-cat-id="{{ cat.id }}"
+              data-cat-name="{{ cat.name }}"
+              data-cat-desc="{{ cat.description or cat_meta.short_description }}"
+              data-cat-icon="{{ cat_meta.icon }}"
+              data-requires-quotation="{{ 'true' if cat.requires_quotation else 'false' }}"
+              data-price-label="{{ price_label }}"
+            >
+              <span class="d-flex align-items-center gap-3 min-w-0">
+                {{ service_icon(cat.name, 'sm') }}
+                <span class="fw-bold text-truncate">{{ cat.name }}</span>
+              </span>
+              {% if cat.requires_quotation %}
+                <span class="rr-status-chip rr-chip-info py-1 px-2 flex-shrink-0" style="font-size: 0.72rem;">Quotation Required</span>
+              {% else %}
+                <span class="rr-status-chip rr-chip-neutral py-1 px-2 flex-shrink-0" style="font-size: 0.72rem;">Estimate Only</span>
+              {% endif %}
+            </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        {% set first_cat = categories[0] %}
+        {% set first_meta = service_category_meta(first_cat.name) %}
+        {% set first_pr = category_price_ranges.get(first_cat.id) %}
+        <div class="card h-100 shadow-sm rr-pricing-detail-card" id="pricingDetailCard">
+          <div class="card-body p-4 d-flex flex-column justify-content-between">
+            <div>
+              <div class="d-flex align-items-center gap-3 mb-3">
+                <span class="rr-service-icon rr-service-icon-md" id="detailIconWrap">
+                  <i class="bi {{ first_meta.icon }}" id="detailIcon" aria-hidden="true"></i>
+                </span>
+                <div>
+                  <h3 class="h5 fw-bold mb-0" id="detailTitle">{{ first_cat.name }}</h3>
+                  <span class="small text-muted" id="detailQuoteNote">
+                    {{ 'Requires provider quotation approval before work starts' if first_cat.requires_quotation else 'Indicative estimate — no quotation step required' }}
+                  </span>
+                </div>
+              </div>
+              <p class="small text-muted mb-3" id="detailDesc">{{ first_cat.description or first_meta.short_description }}</p>
+              <div class="mb-3">
+                <div class="small fw-bold mb-2">What's included in RoadResQ coordination:</div>
+                <ul class="small text-muted mb-0 d-grid gap-1">
+                  <li>Admin-verified local providers covering your 6-digit PIN code</li>
+                  <li>Transparent indicative estimate before you confirm your provider</li>
+                  <li>Timestamped status updates &amp; post-service review</li>
+                </ul>
+              </div>
+            </div>
+            <div class="pt-3 border-top">
+              <div class="h5 fw-bold mb-1" id="detailPrice">
+                {% if first_pr %}
+                  Estimate {{ first_pr.min_paise | paise }}–{{ first_pr.max_paise | paise }}
+                {% else %}
+                  Estimate shown after PIN match
+                {% endif %}
+              </div>
+              <div class="small text-muted">Offline settlement directly with provider (no online payment in v1)</div>
             </div>
           </div>
         </div>
-      {% endfor %}
+      </div>
     </div>
   {% else %}
     <div class="card"><div class="card-body text-muted">Service categories are configured by the administrator.</div></div>
   {% endif %}
 </section>
 
-{# What RoadResQ Does and Does Not Do #}
-<section class="row g-3 mb-4" aria-label="Platform scope">
-  <div class="col-md-6">
-    <div class="card h-100 border-success">
-      <div class="card-body">
-        <h2 class="h5 fw-bold text-success mb-3"><i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>What RoadResQ Does</h2>
-        <ul class="mb-0 d-grid gap-2 small">
-          <li>Connects you with administrator-verified local mechanics and towing providers.</li>
-          <li>Matches by service category, 6-digit PIN code, and real-time provider availability.</li>
-          <li>Records versioned quotations, status history, and verified post-service reviews.</li>
-        </ul>
+{# 4. For Customers & Providers (Interactive Pill Switcher) #}
+<section id="for-customers-providers" class="mb-5 rr-scroll-reveal" aria-labelledby="howItWorksHeading">
+  <div class="text-center mb-4">
+    <h2 id="howItWorksHeading" class="h4 fw-bold text-uppercase mb-3">For Customers &amp; Providers</h2>
+    <div class="rr-pill-switch d-inline-flex p-1 rounded-pill" role="tablist" aria-label="Choose role workflow">
+      <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold is-active js-role-tab" data-target="tabCustomers" role="tab" aria-selected="true">
+        For Customers
+      </button>
+      <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold js-role-tab" data-target="tabProviders" role="tab" aria-selected="false">
+        For Providers
+      </button>
+    </div>
+  </div>
+
+  <div id="tabCustomers" class="row g-3 rr-role-panel">
+    <div class="col-md-4">
+      <div class="card h-100 rr-card-interactive">
+        <div class="card-body p-4">
+          <div class="small fw-bold text-warning mb-1">1. Pinpoint Your Location</div>
+          <h3 class="h6 fw-bold">Report Your Breakdown</h3>
+          <p class="small text-muted mb-0">Select your saved vehicle, breakdown category, 6-digit PIN code, landmark, and optional photo.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card h-100 rr-card-interactive">
+        <div class="card-body p-4">
+          <div class="small fw-bold text-warning mb-1">2. Compare &amp; Select</div>
+          <h3 class="h6 fw-bold">Pick a Verified Provider</h3>
+          <p class="small text-muted mb-0">Compare admin-verified nearby garages covering your PIN code with transparent indicative estimates.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card h-100 rr-card-interactive">
+        <div class="card-body p-4">
+          <div class="small fw-bold text-warning mb-1">3. Sorted &amp; Drive On</div>
+          <h3 class="h6 fw-bold">Track Progress &amp; Review</h3>
+          <p class="small text-muted mb-0">Approve quotations if required, follow timestamped updates, and rate the completed service.</p>
+        </div>
       </div>
     </div>
   </div>
-  <div class="col-md-6">
-    <div class="card h-100 border-danger">
-      <div class="card-body">
-        <h2 class="h5 fw-bold text-danger mb-3"><i class="bi bi-x-circle-fill me-2" aria-hidden="true"></i>What RoadResQ Does Not Do (v1)</h2>
-        <ul class="mb-0 d-grid gap-2 small">
-          <li><strong>Not</strong> an emergency dispatch service (call local emergency numbers if in danger).</li>
-          <li><strong>No</strong> live GPS tracking or guaranteed arrival time (ETA).</li>
-          <li><strong>No</strong> online payments, wallets, or in-app payment processing.</li>
-        </ul>
+
+  <div id="tabProviders" class="row g-3 rr-role-panel d-none">
+    <div class="col-md-4">
+      <div class="card h-100 rr-card-interactive">
+        <div class="card-body p-4">
+          <div class="small fw-bold text-warning mb-1">1. Admin Verification</div>
+          <h3 class="h6 fw-bold">Register Your Workshop</h3>
+          <p class="small text-muted mb-0">Submit your business details and documents. Every provider is reviewed and approved by an admin.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card h-100 rr-card-interactive">
+        <div class="card-body p-4">
+          <div class="small fw-bold text-warning mb-1">2. Services &amp; PIN Areas</div>
+          <h3 class="h6 fw-bold">Set Coverage &amp; Estimates</h3>
+          <p class="small text-muted mb-0">Configure your supported categories, indicative price ranges, 6-digit PIN codes, and availability.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card h-100 rr-card-interactive">
+        <div class="card-body p-4">
+          <div class="small fw-bold text-warning mb-1">3. Controlled Capacity</div>
+          <h3 class="h6 fw-bold">Accept &amp; Complete Jobs</h3>
+          <p class="small text-muted mb-0">Accept requests within your active-job limit, send quotations when needed, and update status step-by-step.</p>
+        </div>
       </div>
     </div>
   </div>
 </section>
 
-{# FAQ Accordion #}
-<section class="mb-2" aria-labelledby="faqHeading">
-  <h2 id="faqHeading" class="h4 fw-bold mb-3">Frequently Asked Questions</h2>
-  <div class="accordion" id="landingFaq">
-    <div class="accordion-item">
-      <h3 class="accordion-header">
-        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
-          Are the listed prices final?
-        </button>
-      </h3>
-      <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#landingFaq">
-        <div class="accordion-body small">
-          No. Initial prices are indicative estimates. For categories requiring a quotation (such as Towing or Mechanic), work starts only after you accept the provider's quotation.
+{# 5. What RoadResQ Does vs. What RoadResQ Does Not Do #}
+<section class="mb-5 rr-scroll-reveal" aria-label="Platform scope">
+  <h2 class="h4 fw-bold text-center mb-4">What RoadResQ Does vs. What RoadResQ Does Not Do</h2>
+  <div class="row g-0 rounded-4 overflow-hidden shadow-sm border">
+    <div class="col-md-6 rr-scope-do p-4 p-lg-5">
+      <h3 class="h5 fw-bold text-warning mb-3 text-uppercase">What RoadResQ Does</h3>
+      <ul class="list-unstyled mb-0 d-grid gap-2 small">
+        <li class="d-flex align-items-start gap-2"><i class="bi bi-check-lg text-warning mt-1" aria-hidden="true"></i><span>Connects you with administrator-verified local mechanics and towing providers.</span></li>
+        <li class="d-flex align-items-start gap-2"><i class="bi bi-check-lg text-warning mt-1" aria-hidden="true"></i><span>Matches by service category, 6-digit PIN code, and real-time provider availability.</span></li>
+        <li class="d-flex align-items-start gap-2"><i class="bi bi-check-lg text-warning mt-1" aria-hidden="true"></i><span>Records versioned quotations, timestamped status history, and verified reviews.</span></li>
+        <li class="d-flex align-items-start gap-2"><i class="bi bi-check-lg text-warning mt-1" aria-hidden="true"></i><span>Supports both Two-Wheelers and Four-Wheelers without monthly memberships.</span></li>
+      </ul>
+    </div>
+    <div class="col-md-6 rr-scope-dont p-4 p-lg-5">
+      <h3 class="h5 fw-bold mb-3 text-uppercase">What RoadResQ Does Not Do (v1)</h3>
+      <ul class="list-unstyled mb-0 d-grid gap-2 small text-muted">
+        <li class="d-flex align-items-start gap-2"><i class="bi bi-x-lg text-danger mt-1" aria-hidden="true"></i><span><strong>Not</strong> an emergency service (use local emergency numbers if in danger).</span></li>
+        <li class="d-flex align-items-start gap-2"><i class="bi bi-x-lg text-danger mt-1" aria-hidden="true"></i><span><strong>No</strong> live GPS tracking or guaranteed arrival time (ETA) in v1.</span></li>
+        <li class="d-flex align-items-start gap-2"><i class="bi bi-x-lg text-danger mt-1" aria-hidden="true"></i><span><strong>No</strong> online payments, wallets, or in-app payment processing in v1.</span></li>
+        <li class="d-flex align-items-start gap-2"><i class="bi bi-x-lg text-danger mt-1" aria-hidden="true"></i><span><strong>No</strong> impound, repossession, or long-term vehicle storage.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+{# 6. FAQ Accordion + Bottom CTA Card #}
+<section id="faq" class="mb-3 rr-scroll-reveal" aria-labelledby="faqHeading">
+  <div class="row g-4 align-items-start">
+    <div class="col-lg-7">
+      <h2 id="faqHeading" class="h4 fw-bold mb-3">Frequently Asked Questions</h2>
+      <div class="accordion" id="landingFaq">
+        <div class="accordion-item">
+          <h3 class="accordion-header">
+            <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
+              Do I need a paid monthly membership?
+            </button>
+          </h3>
+          <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#landingFaq">
+            <div class="accordion-body small">
+              No. RoadResQ is pay-as-you-go with no subscription or membership fees. Create a free account and request help whenever you need it.
+            </div>
+          </div>
+        </div>
+        <div class="accordion-item">
+          <h3 class="accordion-header">
+            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
+              Are the listed prices final?
+            </button>
+          </h3>
+          <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#landingFaq">
+            <div class="accordion-body small">
+              No. Initial prices are indicative estimates. For categories requiring a quotation (such as Towing or Mechanic), work starts only after you accept the provider's quotation.
+            </div>
+          </div>
+        </div>
+        <div class="accordion-item">
+          <h3 class="accordion-header">
+            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">
+              What happens if a provider rejects or does not respond?
+            </button>
+          </h3>
+          <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#landingFaq">
+            <div class="accordion-body small">
+              Your request stays <strong>Pending</strong>. If the provider rejects or does not respond within the 10-minute response window, you can immediately select another eligible provider without re-entering your details.
+            </div>
+          </div>
+        </div>
+        <div class="accordion-item">
+          <h3 class="accordion-header">
+            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4">
+              Can I register as a service provider?
+            </button>
+          </h3>
+          <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#landingFaq">
+            <div class="accordion-body small">
+              Yes! Visit <a href="{{ url_for('web.provider_info') }}">Join as Provider</a> or register with the Service Provider account type to submit your workshop for admin verification.
+            </div>
+          </div>
         </div>
       </div>
     </div>
-    <div class="accordion-item">
-      <h3 class="accordion-header">
-        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
-          What happens if a provider rejects or does not respond?
-        </button>
-      </h3>
-      <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#landingFaq">
-        <div class="accordion-body small">
-          Your request stays <strong>Pending</strong>. If the provider rejects or does not respond within the 10-minute response window, you can immediately select another eligible provider without re-entering your details.
-        </div>
+
+    <div class="col-lg-5">
+      <div class="rr-bottom-cta p-4 p-lg-5 rounded-4 text-white shadow">
+        <h2 class="h4 fw-bold mb-2 text-white">FROM STRANDED TO SORTED IN MINUTES</h2>
+        <p class="small mb-4" style="color: rgba(255,255,255,0.82);">
+          Need roadside coordination right now? Get matched with verified local garages without membership fees.
+        </p>
+        <a href="{{ url_for('web.register') }}" class="btn rr-btn-primary fw-semibold">Get Started Free</a>
       </div>
     </div>
   </div>
